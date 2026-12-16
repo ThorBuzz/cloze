@@ -79,6 +79,14 @@ export const RulesUpdateSchema = z.object({
   reset: z.boolean().optional(),
 }).refine((value) => typeof value.content === "string" || value.reset === true);
 
+export const UserSettingsSchema = z.object({
+  deckName: z.string().trim().min(1).max(120),
+  model: GenerationModelSchema,
+  reduceAnimations: z.boolean(),
+  privacyBannerDismissed: z.boolean(),
+  onboardingComplete: z.boolean(),
+});
+
 export type Paper = z.infer<typeof PaperSchema>;
 export type Discipline = z.infer<typeof DisciplineSchema>;
 export type Card = z.infer<typeof CardSchema>;
@@ -86,3 +94,4 @@ export type Source = z.infer<typeof SourceSchema>;
 export type GeneratedCard = z.infer<typeof GeneratedCardSchema>;
 export type GoldExample = z.infer<typeof GoldExampleSchema>;
 export type RuleSet = z.infer<typeof RuleSetSchema>;
+export type UserSettings = z.infer<typeof UserSettingsSchema>;

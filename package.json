@@ -7,10 +7,13 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",
+    "@better-auth/drizzle-adapter": "^1.7.30",
+    "better-auth": "^1.7.30",
     "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.45.4",
     "lucide-react": "^1.93.0",
@@ -28,6 +31,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "drizzle-kit": "^0.31.11",
     "eslint": "^10",
     "eslint-config-next": "16.5.2",
     "tailwindcss": "4.3.3",

@@ -1,19 +1,22 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
-import { db, seedDatabase } from "@/lib/db";
-import { goldExamples } from "@/lib/db/schema";
 import { GoldExampleSchema } from "@/lib/schemas";
+import { getRequestSession } from "@/lib/session";
 import { z } from "zod";
+import { deleteGoldForUser, listGoldForUser, OwnershipError, saveGoldForUser } from "@/lib/user-data";
 
 export const runtime = "nodejs";
 
-export async function GET() {
-  await seedDatabase();
-  return NextResponse.json(await db.select().from(goldExamples));
+export async function GET(request: Request) {
+  const session = await getRequestSession(request);
+  if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  return NextResponse.json(await listGoldForUser(session.user.id));
 }
 
 export async function POST(request: Request) {
+  const session = await getRequestSession(request);
+  if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  const userId = session.user.id;
   const payload = await request.json() as Record<string, unknown>;
   const candidate = {
     id: typeof payload.id === "string" ? payload.id : randomUUID(),
@@ -25,13 +28,22 @@ export async function POST(request: Request) {
   };
   const parsed = GoldExampleSchema.safeParse(candidate);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
-  await db.insert(goldExamples).values(parsed.data).onConflictDoUpdate({ target: goldExamples.id, set: parsed.data });
+  try {
+    await saveGoldForUser(userId, parsed.data);
+  } catch (error) {
+    if (error instanceof OwnershipError) return NextResponse.json({ error: "Gold example not found." }, { status: 404 });
+    throw error;
+  }
   return NextResponse.json(parsed.data);
 }
 
 export async function DELETE(request: Request) {
+  const session = await getRequestSession(request);
+  if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   const parsed = z.object({ id: z.string().min(1) }).safeParse(await request.json());
   if (!parsed.success) return NextResponse.json({ error: "Example id is required." }, { status: 400 });
-  await db.delete(goldExamples).where(eq(goldExamples.id, parsed.data.id));
-  return NextResponse.json({ deleted: true });
+  const deleted = await deleteGoldForUser(session.user.id, parsed.data.id);
+  return deleted
+    ? NextResponse.json({ deleted: true })
+    : NextResponse.json({ error: "Gold example not found." }, { status: 404 });
 }

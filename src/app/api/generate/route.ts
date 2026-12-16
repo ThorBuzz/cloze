@@ -2,11 +2,13 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import { desc, eq, ne } from "drizzle-orm";
-import { db, seedDatabase } from "@/lib/db";
+import { and, desc, eq, ne } from "drizzle-orm";
+import { db } from "@/lib/db";
 import { cards as storedCards, goldExamples, ruleSets, sources } from "@/lib/db/schema";
 import { GenerateRequestSchema, GeneratedCardsSchema } from "@/lib/schemas";
 import { lintCard } from "@/lib/cloze";
+import { getRequestSession } from "@/lib/session";
+import { generationRateLimiter } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -31,6 +33,16 @@ function normalizeQuote(value: string) {
 }
 
 export async function POST(request: Request) {
+  const session = await getRequestSession(request);
+  if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  const userId = session.user.id;
+  const rate = generationRateLimiter.consume(userId);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: "Generation limit reached. Try again in about an hour." },
+      { status: 429, headers: { "Retry-After": String(Math.ceil(rate.retryAfterMs / 1000)) } },
+    );
+  }
   const parsedRequest = GenerateRequestSchema.safeParse(await request.json());
   if (!parsedRequest.success) return NextResponse.json({ error: parsedRequest.error.issues[0]?.message ?? "Add at least a few sentences of source material." }, { status: 400 });
   const body = parsedRequest.data;
@@ -38,9 +50,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Generation is unavailable until ANTHROPIC_API_KEY is set on the server." }, { status: 503 });
   }
 
-  await seedDatabase();
-  const [activeRules] = await db.select().from(ruleSets).where(eq(ruleSets.isActive, true)).limit(1);
-  const examples = await db.select().from(goldExamples).orderBy(desc(goldExamples.createdAt));
+  const [activeRules] = await db.select().from(ruleSets)
+    .where(and(eq(ruleSets.userId, userId), eq(ruleSets.isActive, true))).limit(1);
+  if (!activeRules) return NextResponse.json({ error: "Generation rules are not configured for this account." }, { status: 500 });
+  const examples = await db.select().from(goldExamples)
+    .where(eq(goldExamples.userId, userId))
+    .orderBy(desc(goldExamples.createdAt));
   const selectedExamples = examples
     .map((example) => ({ example, score: relevance(body.text!, example.inputSnippet) }))
     .sort((left, right) => right.score - left.score)
@@ -58,7 +73,12 @@ export async function POST(request: Request) {
     "Aim for 8-20 atomic cards for a one-page source; do not pad with unsupported facts. Preserve exact source passages in sourceQuote. Return JSON only, with no markdown fences.",
   ].join("\n\n");
 
-  const sourceId = body.sourceId ?? randomUUID();
+  const [requestedSource] = body.sourceId
+    ? await db.select({ userId: sources.userId }).from(sources).where(eq(sources.id, body.sourceId)).limit(1)
+    : [];
+  const sourceId = requestedSource && requestedSource.userId !== userId
+    ? randomUUID()
+    : body.sourceId ?? randomUUID();
   const createdAt = new Date().toISOString();
 
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
@@ -79,7 +99,7 @@ export async function POST(request: Request) {
       }
       const previousCards = await db.select({ text: storedCards.text, status: storedCards.status })
         .from(storedCards)
-        .where(ne(storedCards.status, "rejected"));
+        .where(and(eq(storedCards.userId, userId), ne(storedCards.status, "rejected")));
       const createdCards: Array<typeof parsed.data.cards[number] & { id: string; sourceId: string; status: "draft"; lintFlags: string[]; createdAt: string }> = [];
       for (const card of parsed.data.cards) {
         const quoteMatches = normalizeQuote(body.text).includes(normalizeQuote(card.sourceQuote));
@@ -96,8 +116,24 @@ export async function POST(request: Request) {
           createdAt,
         });
       }
-      await db.insert(sources).values({ id: sourceId, title: body.title ?? "Untitled source", rawText: body.text, createdAt })
-        .onConflictDoUpdate({ target: sources.id, set: { title: body.title ?? "Untitled source", rawText: body.text } });
+      db.transaction((tx) => {
+        const existingSource = tx.select({ userId: sources.userId }).from(sources).where(eq(sources.id, sourceId)).get();
+        if (existingSource && existingSource.userId !== userId) throw new Error("Source not found.");
+        if (existingSource) {
+          tx.update(sources).set({ title: body.title ?? "Untitled source", rawText: body.text })
+            .where(and(eq(sources.id, sourceId), eq(sources.userId, userId))).run();
+        } else {
+          tx.insert(sources).values({ id: sourceId, userId, title: body.title ?? "Untitled source", rawText: body.text, createdAt }).run();
+        }
+        for (const card of createdCards) {
+          tx.insert(storedCards).values({
+            ...card,
+            userId,
+            tags: JSON.stringify(card.tags),
+            lintFlags: JSON.stringify(card.lintFlags),
+          }).run();
+        }
+      });
       return NextResponse.json({ cards: createdCards, sourceId, systemPrompt, injectedExamples: selectedExamples });
     } catch (error) {
       lastError = error instanceof Error ? error.message : lastError;

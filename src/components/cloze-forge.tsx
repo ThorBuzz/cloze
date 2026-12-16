@@ -12,6 +12,7 @@ import { lintCard, parseClozes, previewClozes } from "@/lib/cloze";
 import { exportAnki } from "@/lib/export";
 import type { Card, GoldExample, RuleSet, Source } from "@/lib/schemas";
 import { Button } from "@/components/ui/button";
+import { AccountMenu } from "@/components/account-menu";
 
 type Screen = "workspace" | "examples" | "rules" | "export" | "settings" | "prompt";
 type InjectedExample = Pick<GoldExample, "id" | "inputSnippet" | "cardText" | "cardExtra" | "note">;
@@ -148,6 +149,7 @@ export default function ClozeForge() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
   const [workspaceLoaded, setWorkspaceLoaded] = useState(false);
+  const [onboardingComplete, setOnboardingComplete] = useState(false);
   const systemReducedMotion = useReducedMotion();
   const sourceRef = useRef<HTMLTextAreaElement>(null);
   const cardRef = useRef<HTMLTextAreaElement>(null);
@@ -166,28 +168,37 @@ export default function ClozeForge() {
     const preferenceFrame = window.requestAnimationFrame(() => {
       const saved = localStorage.getItem("clozeforge-settings");
       if (saved) try {
-        const settings = JSON.parse(saved) as { deck?: string; model?: string; privacyBanner?: boolean; reduceMotion?: boolean; dark?: boolean };
-        if (settings.deck) setDeck(settings.deck);
-        if (["claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-5-5"].includes(settings.model ?? "")) setModel(settings.model!);
-        if (typeof settings.privacyBanner === "boolean") setPrivacyBanner(settings.privacyBanner);
-        if (typeof settings.reduceMotion === "boolean") setReduceMotion(settings.reduceMotion);
+        const settings = JSON.parse(saved) as { dark?: boolean };
         if (typeof settings.dark === "boolean") setDark(settings.dark);
       } catch { /* Keep local defaults. */ }
-      setPreferencesLoaded(true);
     });
+    fetch("/api/settings").then(async (response) => {
+      if (!response.ok) return;
+      const settings = await response.json() as { deckName: string; model: string; privacyBannerDismissed: boolean; reduceAnimations: boolean; onboardingComplete: boolean };
+      setDeck(settings.deckName);
+      if (["claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-5-5"].includes(settings.model)) setModel(settings.model);
+      setPrivacyBanner(!settings.privacyBannerDismissed);
+      setReduceMotion(settings.reduceAnimations);
+      setOnboardingComplete(settings.onboardingComplete);
+    }).catch(() => undefined).finally(() => setPreferencesLoaded(true));
     fetch("/api/workspace").then(async (response) => {
       if (!response.ok) return;
       const data = await response.json() as { sources?: Source[]; cards?: Card[]; goldExamples?: GoldExample[]; ruleSets?: RuleSet[] };
       setExamples(data.goldExamples ?? []);
-      if (data.sources?.length) {
+      if (Array.isArray(data.sources) && data.sources.length) {
         const latestSource = data.sources.at(-1)!;
         setSource(latestSource);
         setSourceTitle(latestSource.title);
         setSourceText(latestSource.rawText);
+      } else if (Array.isArray(data.sources)) {
+        const newSourceId = crypto.randomUUID();
+        setSource({ id: newSourceId, title: "", rawText: "", createdAt: new Date().toISOString() });
+        setSourceTitle("");
+        setSourceText("");
       }
-      if (data.cards?.length) {
+      if (Array.isArray(data.cards)) {
         setCards(data.cards);
-        setSelectedId(data.cards[0].id);
+        setSelectedId(data.cards[0]?.id ?? "");
       }
       const active = data.ruleSets?.find((item) => item.isActive);
       if (active) { setActiveRules(active); setRules(active.content); }
@@ -197,10 +208,18 @@ export default function ClozeForge() {
 
   useEffect(() => {
     if (!preferencesLoaded) return;
-    localStorage.setItem("clozeforge-settings", JSON.stringify({ deck, model, privacyBanner, reduceMotion, dark }));
+    localStorage.setItem("clozeforge-settings", JSON.stringify({ dark }));
     document.documentElement.dataset.theme = dark ? "dark" : "light";
     document.documentElement.dataset.reduceMotion = reduceMotion ? "true" : "false";
-  }, [deck, model, privacyBanner, reduceMotion, dark, preferencesLoaded]);
+    const timer = window.setTimeout(() => {
+      void fetch("/api/settings", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ deckName: deck, model, privacyBannerDismissed: !privacyBanner, reduceAnimations: reduceMotion, onboardingComplete }),
+      }).catch(() => undefined);
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [deck, model, privacyBanner, reduceMotion, dark, onboardingComplete, preferencesLoaded]);
 
   useEffect(() => {
     if (!workspaceLoaded || !cards.length) return;
@@ -413,5 +432,5 @@ export default function ClozeForge() {
 
   const title = navigation.find((item) => item.id === screen)?.name ?? "Prompt inspector";
   const screenContent = screen === "workspace" ? workspace() : secondaryPage();
-  return <div className="shell"><aside className={`sidebar ${menuOpen ? "open" : ""}`}><a className="brand" href="#home" onClick={(event) => { event.preventDefault(); setScreen("workspace"); }}><span className="brand-mark"><i /><i /><i /></span><span><strong>ClozeForge</strong><small>MEDICAL STUDY STUDIO</small></span></a><div className="side-label">STUDY DESK</div><nav className="nav">{navigation.map((item) => { const Icon = item.icon; return <button key={item.id} className={screen === item.id ? "active" : ""} onClick={() => { setScreen(item.id); setMenuOpen(false); }}><Icon size={16} /><span>{item.name}</span>{item.id === "workspace" && <small className="nav-count">{cards.length}</small>}</button>; })}</nav><div className="side-bottom"><button className={`nav-item ${screen === "prompt" ? "active" : ""}`} onClick={() => setScreen("prompt")}><CircleHelp size={16} /><span>Prompt inspector</span></button><div className="exam-chip"><GraduationCap size={17} /><span><strong>Ghana MDCG</strong><small>Stage 1 · Theory</small></span><ChevronDown size={13} /></div><div className="local-state"><i /> Local study workspace</div></div></aside><main className="main"><header className="topbar"><div className="crumb"><button className="mobile-menu" onClick={() => setMenuOpen((open) => !open)} aria-label="Toggle navigation"><Menu size={18} /></button><span>ClozeForge</span><ChevronRight size={13} /><strong>{title}</strong></div><div className="top-actions"><span className="online"><i /> Autosaved locally</span><button title="Toggle theme" onClick={() => setDark((value) => !value)}>{dark ? <Sun size={15} /> : <Moon size={15} />}</button><span className="avatar">GS</span></div></header><AnimatePresence mode="wait" initial={false}><motion.div key={screen} initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: transitionDuration }}>{screenContent}</motion.div></AnimatePresence></main></div>;
+  return <div className="shell"><aside className={`sidebar ${menuOpen ? "open" : ""}`}><a className="brand" href="#home" onClick={(event) => { event.preventDefault(); setScreen("workspace"); }}><span className="brand-mark"><i /><i /><i /></span><span><strong>ClozeForge</strong><small>MEDICAL STUDY STUDIO</small></span></a><AccountMenu /><div className="side-label">STUDY DESK</div><nav className="nav">{navigation.map((item) => { const Icon = item.icon; return <button key={item.id} className={screen === item.id ? "active" : ""} onClick={() => { setScreen(item.id); setMenuOpen(false); }}><Icon size={16} /><span>{item.name}</span>{item.id === "workspace" && <small className="nav-count">{cards.length}</small>}</button>; })}</nav><div className="side-bottom"><button className={`nav-item ${screen === "prompt" ? "active" : ""}`} onClick={() => setScreen("prompt")}><CircleHelp size={16} /><span>Prompt inspector</span></button><div className="exam-chip"><GraduationCap size={17} /><span><strong>Ghana MDCG</strong><small>Stage 1 · Theory</small></span><ChevronDown size={13} /></div><div className="local-state"><i /> Local study workspace</div></div></aside><main className="main"><header className="topbar"><div className="crumb"><button className="mobile-menu" onClick={() => setMenuOpen((open) => !open)} aria-label="Toggle navigation"><Menu size={18} /></button><span>ClozeForge</span><ChevronRight size={13} /><strong>{title}</strong></div><div className="top-actions"><span className="online"><i /> Autosaved locally</span><button title="Toggle theme" onClick={() => setDark((value) => !value)}>{dark ? <Sun size={15} /> : <Moon size={15} />}</button><span className="avatar">GS</span></div></header><AnimatePresence mode="wait" initial={false}><motion.div key={screen} initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: transitionDuration }}>{screenContent}</motion.div></AnimatePresence></main></div>;
 }

@@ -1,39 +1,28 @@
 import { NextResponse } from "next/server";
-import { db, seedDatabase } from "@/lib/db";
-import { cards, goldExamples, ruleSets, sources } from "@/lib/db/schema";
 import { WorkspacePayloadSchema } from "@/lib/schemas";
+import { getRequestSession } from "@/lib/session";
+import { getWorkspaceForUser, OwnershipError, saveWorkspaceForUser } from "@/lib/user-data";
 
 export const runtime = "nodejs";
 
-export async function GET() {
-  await seedDatabase();
-  const [sourceRows, cardRows, goldRows, rulesRows] = await Promise.all([
-    db.select().from(sources),
-    db.select().from(cards),
-    db.select().from(goldExamples),
-    db.select().from(ruleSets),
-  ]);
-  return NextResponse.json({
-    sources: sourceRows,
-    cards: cardRows.map((card) => ({
-      ...card,
-      tags: JSON.parse(card.tags) as string[],
-      lintFlags: JSON.parse(card.lintFlags) as string[],
-    })),
-    goldExamples: goldRows,
-    ruleSets: rulesRows,
-  });
+export async function GET(request: Request) {
+  const session = await getRequestSession(request);
+  if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  return NextResponse.json(await getWorkspaceForUser(session.user.id));
 }
 
 export async function PUT(request: Request) {
+  const session = await getRequestSession(request);
+  if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  const userId = session.user.id;
   const parsed = WorkspacePayloadSchema.safeParse(await request.json());
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   const payload = parsed.data;
-  for (const source of payload.sources) {
-    await db.insert(sources).values(source).onConflictDoUpdate({ target: sources.id, set: source });
-  }
-  for (const card of payload.cards) {
-    await db.insert(cards).values(card).onConflictDoUpdate({ target: cards.id, set: card });
+  try {
+    await saveWorkspaceForUser(userId, payload.sources, payload.cards);
+  } catch (error) {
+    if (error instanceof OwnershipError) return NextResponse.json({ error: "Source or card not found." }, { status: 404 });
+    throw error;
   }
   return NextResponse.json({ saved: true });
 }
