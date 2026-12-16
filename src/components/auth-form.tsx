@@ -48,11 +48,34 @@ export function AuthForm({ mode, disabled = false }: { mode: "sign-in" | "sign-u
     }
   }
 
-  return <form className="auth-form" onSubmit={submit} noValidate>
-    {signup && <label>Name<input name="name" autoComplete="name" required disabled={disabled || busy} /></label>}
-    <label>Email<input name="email" type="email" autoComplete="email" required disabled={disabled || busy} /></label>
-    <label>Password<input name="password" type="password" autoComplete={signup ? "new-password" : "current-password"} required minLength={8} disabled={disabled || busy} /></label>
-    {error && <p className="auth-error" role="alert">{error}</p>}
-    <button className="btn btn-primary" type="submit" disabled={disabled || busy}>{busy ? "Please wait…" : signup ? "Create account" : "Sign in"}</button>
-  </form>;
+  async function googleSignIn() {
+    setError("");
+    setBusy(true);
+    try {
+      const result = await authClient.signIn.google(signup ? "sign-up" : "sign-in");
+      if (result.error) {
+        setError(result.error.message || "Could not sign in with Google.");
+        return;
+      }
+      router.replace("/");
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <>
+    <form className="auth-form" onSubmit={submit} noValidate>
+      {signup && <label>Name<input name="name" autoComplete="name" required disabled={disabled || busy} /></label>}
+      <label>Email<input name="email" type="email" autoComplete="email" required disabled={disabled || busy} /></label>
+      <label>Password<input name="password" type="password" autoComplete={signup ? "new-password" : "current-password"} required minLength={8} disabled={disabled || busy} /></label>
+      {error && <p className="auth-error" role="alert">{error}</p>}
+      <button className="btn btn-primary" type="submit" disabled={disabled || busy}>{busy ? "Please wait…" : signup ? "Create account" : "Sign in"}</button>
+    </form>
+    <div className="auth-divider"><span>or</span></div>
+    <button className="auth-google" type="button" disabled={disabled || busy} onClick={() => void googleSignIn()}>
+      <span className="google-mark" aria-hidden="true">G</span>
+      <span>{busy ? "Please wait…" : signup ? "Continue with Google" : "Sign in with Google"}</span>
+    </button>
+  </>;
 }
