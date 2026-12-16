@@ -5,9 +5,7 @@ vi.mock("server-only", () => ({}));
 let protectedHandlers: Array<(request: Request) => Promise<Response>>;
 
 beforeAll(async () => {
-  vi.stubEnv("BETTER_AUTH_SECRET", "test-only-better-auth-secret-32-characters-minimum");
-  vi.stubEnv("BETTER_AUTH_URL", "http://localhost:3000");
-  vi.stubEnv("CLOZEFORGE_DB_PATH", ":memory:");
+  vi.stubEnv("FIREBASE_PROJECT_ID", "demo-clozeforge");
   const [workspace, gold, rules, settings, generate, extract, account] = await Promise.all([
     import("@/app/api/workspace/route"),
     import("@/app/api/gold/route"),

@@ -1,10 +1,24 @@
-import { headers } from "next/headers";
-import { auth } from "@/lib/auth";
+import { cookies } from "next/headers";
+import { firebaseAdminAuth } from "@/lib/firebase-admin";
+
+export type AppSession = { user: { id: string; email?: string; name?: string } };
+
+async function verifyCookie(cookie: string | undefined): Promise<AppSession | null> {
+  if (!cookie) return null;
+  try { const decoded = await firebaseAdminAuth.verifySessionCookie(cookie, true); return { user: { id: decoded.uid, email: decoded.email, name: decoded.name } }; }
+  catch { return null; }
+}
 
 export async function getServerSession() {
-  return auth.api.getSession({ headers: await headers() });
+  const cookieStore = await cookies();
+  return verifyCookie(cookieStore.get("__session")?.value);
 }
 
 export async function getRequestSession(request: Request) {
-  return auth.api.getSession({ headers: request.headers });
+  const cookie = request.headers.get("cookie")?.match(/(?:^|;\s*)__session=([^;]+)/)?.[1];
+  if (cookie) return verifyCookie(decodeURIComponent(cookie));
+  const authorization = request.headers.get("authorization");
+  if (!authorization?.startsWith("Bearer ")) return null;
+  try { const decoded = await firebaseAdminAuth.verifyIdToken(authorization.slice(7), true); return { user: { id: decoded.uid, email: decoded.email, name: decoded.name } }; }
+  catch { return null; }
 }

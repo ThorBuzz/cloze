@@ -2,9 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import { and, desc, eq, ne } from "drizzle-orm";
-import { db } from "@/lib/db";
-import { cards as storedCards, goldExamples, ruleSets, sources } from "@/lib/db/schema";
+import { firestore } from "@/lib/firebase-admin";
 import { GenerateRequestSchema, GeneratedCardsSchema } from "@/lib/schemas";
 import { lintCard } from "@/lib/cloze";
 import { getRequestSession } from "@/lib/session";
@@ -50,12 +48,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Generation is unavailable until ANTHROPIC_API_KEY is set on the server." }, { status: 503 });
   }
 
-  const [activeRules] = await db.select().from(ruleSets)
-    .where(and(eq(ruleSets.userId, userId), eq(ruleSets.isActive, true))).limit(1);
+  const rulesRef = firestore.collection("users").doc(userId).collection("ruleSets").doc("default");
+  const activeRulesSnap = await rulesRef.get();
+  const activeRules = activeRulesSnap.exists ? { id: activeRulesSnap.id, ...(activeRulesSnap.data() as { content: string }) } : null;
   if (!activeRules) return NextResponse.json({ error: "Generation rules are not configured for this account." }, { status: 500 });
-  const examples = await db.select().from(goldExamples)
-    .where(eq(goldExamples.userId, userId))
-    .orderBy(desc(goldExamples.createdAt));
+  const goldSnapshot = await firestore.collection("users").doc(userId).collection("goldExamples").get();
+  const examples = goldSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })).sort((left, right) => String((right as any).createdAt ?? "").localeCompare(String((left as any).createdAt ?? ""))) as Array<{ id: string; inputSnippet: string; cardText: string; cardExtra: string; note: string; createdAt?: string }>;
   const selectedExamples = examples
     .map((example) => ({ example, score: relevance(body.text!, example.inputSnippet) }))
     .sort((left, right) => right.score - left.score)
@@ -73,10 +71,10 @@ export async function POST(request: Request) {
     "Aim for 8-20 atomic cards for a one-page source; do not pad with unsupported facts. Preserve exact source passages in sourceQuote. Return JSON only, with no markdown fences.",
   ].join("\n\n");
 
-  const [requestedSource] = body.sourceId
-    ? await db.select({ userId: sources.userId }).from(sources).where(eq(sources.id, body.sourceId)).limit(1)
-    : [];
-  const sourceId = requestedSource && requestedSource.userId !== userId
+  const requestedSource = body.sourceId
+    ? await firestore.collection("users").doc(userId).collection("sources").doc(body.sourceId).get()
+    : null;
+  const sourceId = requestedSource && !requestedSource.exists
     ? randomUUID()
     : body.sourceId ?? randomUUID();
   const createdAt = new Date().toISOString();
@@ -97,9 +95,8 @@ export async function POST(request: Request) {
         lastError = `Generated cards did not match the required format: ${parsed.error.issues[0]?.message ?? "invalid response"}`;
         continue;
       }
-      const previousCards = await db.select({ text: storedCards.text, status: storedCards.status })
-        .from(storedCards)
-        .where(and(eq(storedCards.userId, userId), ne(storedCards.status, "rejected")));
+      const previousCardsSnapshot = await firestore.collection("users").doc(userId).collection("cards").get();
+      const previousCards = previousCardsSnapshot.docs.map((doc) => doc.data()).filter((card) => card.status !== "rejected") as Array<{ text: string; status: string }>;
       const createdCards: Array<typeof parsed.data.cards[number] & { id: string; sourceId: string; status: "draft"; lintFlags: string[]; createdAt: string }> = [];
       for (const card of parsed.data.cards) {
         const quoteMatches = normalizeQuote(body.text).includes(normalizeQuote(card.sourceQuote));
@@ -116,24 +113,22 @@ export async function POST(request: Request) {
           createdAt,
         });
       }
-      db.transaction((tx) => {
-        const existingSource = tx.select({ userId: sources.userId }).from(sources).where(eq(sources.id, sourceId)).get();
-        if (existingSource && existingSource.userId !== userId) throw new Error("Source not found.");
-        if (existingSource) {
-          tx.update(sources).set({ title: body.title ?? "Untitled source", rawText: body.text })
-            .where(and(eq(sources.id, sourceId), eq(sources.userId, userId))).run();
-        } else {
-          tx.insert(sources).values({ id: sourceId, userId, title: body.title ?? "Untitled source", rawText: body.text, createdAt }).run();
-        }
-        for (const card of createdCards) {
-          tx.insert(storedCards).values({
-            ...card,
-            userId,
-            tags: JSON.stringify(card.tags),
-            lintFlags: JSON.stringify(card.lintFlags),
-          }).run();
-        }
-      });
+      const userRef = firestore.collection("users").doc(userId);
+      const batch = firestore.batch();
+      batch.set(userRef.collection("sources").doc(sourceId), {
+        id: sourceId,
+        title: body.title ?? "Untitled source",
+        rawText: body.text,
+        createdAt,
+      }, { merge: true });
+      for (const card of createdCards) {
+        batch.set(userRef.collection("cards").doc(card.id), {
+          ...card,
+          tags: card.tags,
+          lintFlags: card.lintFlags,
+        });
+      }
+      await batch.commit();
       return NextResponse.json({ cards: createdCards, sourceId, systemPrompt, injectedExamples: selectedExamples });
     } catch (error) {
       lastError = error instanceof Error ? error.message : lastError;

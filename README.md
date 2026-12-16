@@ -14,7 +14,17 @@ Requirements: Node.js 20+ and npm.
 
 The API key is read only by the server-side generation route. It is never returned to the browser. Source material is sent to Anthropic only when you explicitly select **Generate cards**. Remove patient identifiers before pasting or uploading material.
 
-SQLite data is stored locally in `clozeforge.db` by default; set `CLOZEFORGE_DB_PATH` to choose another location. Database files are ignored by Git. No analytics are configured.
+Authentication and application data use Firebase: Firebase Authentication stores accounts and Cloud Firestore stores per-user sources, cards, gold examples, rules, and settings. Configure `.env.local` from `.env.example`, enable Email/Password authentication in Firebase Console, and create a Firestore database. For server-side session and Firestore access, set `FIREBASE_PROJECT_ID` and either provide ADC credentials or set `FIREBASE_SERVICE_ACCOUNT_JSON` to a JSON service-account key. The service-account key must not be committed or exposed with `NEXT_PUBLIC_` variables. No analytics are configured.
+
+## Deploy to Cloudflare
+
+1. Authenticate Wrangler: `npx wrangler login`.
+2. Set Worker secrets: `npx wrangler secret put ANTHROPIC_API_KEY`, `npx wrangler secret put FIREBASE_PROJECT_ID`, and `npx wrangler secret put FIREBASE_SERVICE_ACCOUNT_JSON`.
+3. Set public Firebase browser variables in the Cloudflare build environment or Vite `.env.production`.
+4. Build: `npm run build:vinext`.
+5. Deploy: `npm run deploy:vinext`.
+
+The local Cloudflare/Vinext preview is available at `http://localhost:3001`.
 
 ## Checks
 

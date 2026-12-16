@@ -1,34 +1,6 @@
 import "server-only";
-import Database from "better-sqlite3";
-import { drizzle } from "drizzle-orm/better-sqlite3";
 import { randomUUID } from "node:crypto";
-import * as schema from "@/lib/db/schema";
-
-const globalForDb = globalThis as unknown as { clozeDb?: Database.Database };
-export const sqlite = globalForDb.clozeDb ?? new Database(process.env.CLOZEFORGE_DB_PATH ?? "clozeforge.db");
-globalForDb.clozeDb = sqlite;
-sqlite.pragma("journal_mode = WAL");
-sqlite.pragma("foreign_keys = ON");
-sqlite.exec(`
-  CREATE TABLE IF NOT EXISTS sources (
-    id TEXT PRIMARY KEY, title TEXT NOT NULL, raw_text TEXT NOT NULL, created_at TEXT NOT NULL
-  );
-  CREATE TABLE IF NOT EXISTS cards (
-    id TEXT PRIMARY KEY, source_id TEXT NOT NULL, text TEXT NOT NULL, extra TEXT NOT NULL,
-    paper TEXT NOT NULL CHECK (paper IN ('P1', 'P2')), discipline TEXT NOT NULL,
-    tags TEXT NOT NULL, source_quote TEXT NOT NULL, needs_verification INTEGER NOT NULL,
-    verification_reason TEXT, status TEXT NOT NULL, lint_flags TEXT NOT NULL, created_at TEXT NOT NULL
-  );
-  CREATE TABLE IF NOT EXISTS gold_examples (
-    id TEXT PRIMARY KEY, input_snippet TEXT NOT NULL, card_text TEXT NOT NULL,
-    card_extra TEXT NOT NULL, note TEXT NOT NULL, created_at TEXT NOT NULL
-  );
-  CREATE TABLE IF NOT EXISTS rule_sets (
-    id TEXT PRIMARY KEY, name TEXT NOT NULL, content TEXT NOT NULL, is_active INTEGER NOT NULL
-  );
-`);
-
-export const db = drizzle(sqlite, { schema });
+import { firestore } from "@/lib/firebase-admin";
 
 export const defaultRules = `- Vignette-style thinking: facts live in clinical context. Keep the clinical trigger/pivot (timeline, lab threshold, drug exposure, exam finding, demographic) VISIBLE outside the cloze.
 - Multi-step chains: where relevant, split into sequential clozes (diagnosis -> mechanism -> enzyme/substrate -> next step) using c1, c2, c3.
@@ -64,35 +36,39 @@ const seededExamples = [
   },
 ];
 
-export function seedDatabase(userId: string, database: Database.Database = sqlite) {
-  const initialize = database.transaction((ownerId: string) => {
-    const firstUser = database.prepare("SELECT id FROM user ORDER BY created_at ASC, id ASC LIMIT 1").get() as { id: string } | undefined;
-    if (firstUser?.id === ownerId) {
-      for (const table of ["sources", "cards", "gold_examples", "rule_sets"] as const) {
-        database.prepare(`UPDATE ${table} SET user_id = ? WHERE user_id IS NULL`).run(ownerId);
-      }
-    }
+export async function seedDatabase(userId: string) {
+  const now = new Date().toISOString();
+  const userRef = firestore.collection("users").doc(userId);
+  await userRef.set({ id: userId, updatedAt: now }, { merge: true });
 
-    const now = new Date().toISOString();
-    const existingRules = database.prepare("SELECT id FROM rule_sets WHERE user_id = ? LIMIT 1").get(ownerId);
-    if (!existingRules) {
-      database.prepare("INSERT INTO rule_sets (id, user_id, name, content, is_active) VALUES (?, ?, ?, ?, ?)")
-        .run(randomUUID(), ownerId, "MDCG Stage 1 defaults", defaultRules, 1);
-    }
+  const rulesRef = userRef.collection("ruleSets").doc("default");
+  if (!(await rulesRef.get()).exists) {
+    await rulesRef.set({ id: "default", name: "MDCG Stage 1 defaults", content: defaultRules, isActive: true, createdAt: now });
+  }
 
-    const existingSnippets = new Set((database.prepare("SELECT input_snippet FROM gold_examples WHERE user_id = ?").all(ownerId) as Array<{ input_snippet: string }>).map((row) => row.input_snippet));
-    const insertGold = database.prepare("INSERT INTO gold_examples (id, user_id, input_snippet, card_text, card_extra, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)");
-    for (const example of seededExamples) {
-      if (!existingSnippets.has(example.inputSnippet)) {
-        insertGold.run(randomUUID(), ownerId, example.inputSnippet, example.cardText, example.cardExtra, example.note, now);
-      }
+  const goldRef = userRef.collection("goldExamples");
+  const existingGold = await goldRef.get();
+  const snippets = new Set(existingGold.docs.map((doc) => doc.get("inputSnippet") as string));
+  for (const example of seededExamples) {
+    if (!snippets.has(example.inputSnippet)) {
+      await goldRef.doc(randomUUID()).set({
+        inputSnippet: example.inputSnippet,
+        cardText: example.cardText,
+        cardExtra: example.cardExtra,
+        note: example.note,
+        createdAt: now,
+      });
     }
+  }
 
-    const existingSettings = database.prepare("SELECT user_id FROM user_settings WHERE user_id = ? LIMIT 1").get(ownerId);
-    if (!existingSettings) {
-      database.prepare("INSERT INTO user_settings (user_id, deck_name, model, reduce_animations, privacy_banner_dismissed, onboarding_complete) VALUES (?, ?, ?, ?, ?, ?)")
-        .run(ownerId, "MDCG Stage 1::ClozeForge", "claude-sonnet-5-5", 0, 0, 0);
-    }
-  });
-  initialize(userId);
+  const settingsRef = userRef.collection("settings").doc("main");
+  if (!(await settingsRef.get()).exists) {
+    await settingsRef.set({
+      deckName: "MDCG Stage 1::ClozeForge",
+      model: "claude-sonnet-5-5",
+      reduceAnimations: false,
+      privacyBannerDismissed: false,
+      onboardingComplete: false,
+    });
+  }
 }

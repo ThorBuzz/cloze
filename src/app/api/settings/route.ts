@@ -1,7 +1,5 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
-import { db } from "@/lib/db";
-import { userSettings } from "@/lib/db/schema";
+import { firestore } from "@/lib/firebase-admin";
 import { UserSettingsSchema } from "@/lib/schemas";
 import { getRequestSession } from "@/lib/session";
 
@@ -10,9 +8,10 @@ export const runtime = "nodejs";
 export async function GET(request: Request) {
   const session = await getRequestSession(request);
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
-  const [settings] = await db.select().from(userSettings).where(eq(userSettings.userId, session.user.id)).limit(1);
-  if (!settings) return NextResponse.json({ error: "Settings were not found." }, { status: 404 });
-  return NextResponse.json(settings);
+  const settingsRef = firestore.collection("users").doc(session.user.id).collection("settings").doc("main");
+  const settings = await settingsRef.get();
+  if (!settings.exists) return NextResponse.json({ error: "Settings were not found." }, { status: 404 });
+  return NextResponse.json(settings.data());
 }
 
 export async function PUT(request: Request) {
@@ -20,7 +19,6 @@ export async function PUT(request: Request) {
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   const parsed = UserSettingsSchema.safeParse(await request.json());
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
-  await db.insert(userSettings).values({ userId: session.user.id, ...parsed.data })
-    .onConflictDoUpdate({ target: userSettings.userId, set: parsed.data });
+  await firestore.collection("users").doc(session.user.id).collection("settings").doc("main").set(parsed.data, { merge: true });
   return NextResponse.json(parsed.data);
 }

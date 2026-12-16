@@ -33,8 +33,8 @@ export function AuthForm({ mode, disabled = false }: { mode: "sign-in" | "sign-u
     setBusy(true);
     try {
       const result = signup
-        ? await authClient.signUp.email({ ...parsed.data, name: parsed.data.name!, callbackURL: "/" })
-        : await authClient.signIn.email({ email: parsed.data.email, password: parsed.data.password, callbackURL: "/" });
+        ? await authClient.signUp.email({ ...parsed.data, name: parsed.data.name! })
+        : await authClient.signIn.email({ email: parsed.data.email, password: parsed.data.password });
       if (result.error) {
         setError(result.error.message || (signup ? "Could not create your account." : "Email or password is incorrect."));
         return;

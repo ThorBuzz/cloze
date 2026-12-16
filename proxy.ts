@@ -1,12 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { auth } from "@/lib/auth";
+import { getRequestSession } from "@/lib/session";
 
 const publicPaths = new Set(["/sign-in", "/sign-up"]);
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (publicPaths.has(pathname) || pathname.startsWith("/api/")) return NextResponse.next();
-  const session = await auth.api.getSession({ headers: request.headers });
+  const session = await getRequestSession(request);
   if (!session) {
     return NextResponse.redirect(new URL("/sign-in", request.url));
   }
