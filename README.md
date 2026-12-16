@@ -21,8 +21,10 @@ Authentication and application data use Firebase: Firebase Authentication stores
 1. Authenticate Wrangler: `npx wrangler login`.
 2. Set Worker secrets: `npx wrangler secret put ANTHROPIC_API_KEY`, `npx wrangler secret put FIREBASE_PROJECT_ID`, and `npx wrangler secret put FIREBASE_SERVICE_ACCOUNT_JSON`.
 3. Set public Firebase browser variables in the Cloudflare build environment or Vite `.env.production`.
-4. Build: `npm run build:vinext`.
-5. Deploy: `npm run deploy:vinext`.
+4. Cloudflare Pages/Workers build command: `npm run build:vinext`.
+5. Cloudflare deploy command: `npm run deploy`.
+
+For Git-connected Workers Builds, set the deploy command to `npm run deploy`; the script builds Vinext and deploys the generated Worker without invoking legacy `wrangler deploy` directly.
 
 The local Cloudflare/Vinext preview is available at `http://localhost:3001`.
 
