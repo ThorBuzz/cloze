@@ -11,7 +11,7 @@
     "dev:vinext": "vite dev --port 3001",
     "build:vinext": "vite build",
     "start:vinext": "vite preview",
-    "deploy": "npm run build:vinext && npx @vinext/cloudflare deploy --skip-build",
+    "deploy": "npm run build:vinext && npx cf deploy --force --prebuilt",
     "deploy:vinext": "npm run deploy"
   },
   "dependencies": {
@@ -39,7 +39,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "@vitejs/plugin-rsc": "^0.5.41",
     "cf": "^1.1.0",
-    "cloudflare": "^5.2.0",
+    "cloudflare": "^7.5.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "16.5.2",
     "react-server-dom-webpack": "^19.3.1",
