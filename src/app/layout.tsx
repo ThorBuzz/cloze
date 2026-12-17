@@ -1,6 +1,7 @@
 import "./globals.css";
 import "./app.css";
 import "./redesign.css";
+import "./workspace.css";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { DM_Sans } from "next/font/google";
