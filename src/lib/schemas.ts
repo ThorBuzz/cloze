@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LLM_MODEL_IDS } from "@/lib/llm/provider";
 
 export const PaperSchema = z.enum(["P1", "P2"]);
 export const DisciplineSchema = z.enum([
@@ -10,11 +11,8 @@ export const DisciplineSchema = z.enum([
   "BasicScience",
 ]);
 export const StatusSchema = z.enum(["draft", "accepted", "rejected"]);
-export const GenerationModelSchema = z.enum([
-  "claude-sonnet-5-5",
-  "claude-haiku-5-5",
-  "claude-opus-5-5",
-]);
+export const LlmProviderSchema = z.enum(["anthropic", "gemini"]);
+export const GenerationModelSchema = z.enum(LLM_MODEL_IDS);
 
 export const GeneratedCardSchema = z.object({
   text: z.string().min(1),
@@ -72,6 +70,7 @@ export const GenerateRequestSchema = z.object({
   title: z.string().optional(),
   text: z.string().min(40).max(30000, "Source text must be 30,000 characters or fewer."),
   model: GenerationModelSchema.optional(),
+  provider: LlmProviderSchema.optional(),
 });
 
 export const RulesUpdateSchema = z.object({
@@ -82,6 +81,7 @@ export const RulesUpdateSchema = z.object({
 export const UserSettingsSchema = z.object({
   deckName: z.string().trim().min(1).max(120),
   model: GenerationModelSchema,
+  provider: LlmProviderSchema,
   reduceAnimations: z.boolean(),
   privacyBannerDismissed: z.boolean(),
   onboardingComplete: z.boolean(),
@@ -93,5 +93,6 @@ export type Card = z.infer<typeof CardSchema>;
 export type Source = z.infer<typeof SourceSchema>;
 export type GeneratedCard = z.infer<typeof GeneratedCardSchema>;
 export type GoldExample = z.infer<typeof GoldExampleSchema>;
+export type LlmProvider = z.infer<typeof LlmProviderSchema>;
 export type RuleSet = z.infer<typeof RuleSetSchema>;
 export type UserSettings = z.infer<typeof UserSettingsSchema>;

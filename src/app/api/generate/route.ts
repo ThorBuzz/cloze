@@ -1,5 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { resolveCardGeneration, ProviderError } from "@/lib/llm";
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { firestoreForToken } from "@/lib/firestore-rest";
@@ -44,7 +43,16 @@ export async function POST(request: Request) {
   const parsedRequest = GenerateRequestSchema.safeParse(await request.json());
   if (!parsedRequest.success) return NextResponse.json({ error: parsedRequest.error.issues[0]?.message ?? "Add at least a few sentences of source material." }, { status: 400 });
   const body = parsedRequest.data;
-  if (!process.env.ANTHROPIC_API_KEY) {
+  const resolved = resolveCardGeneration({
+    provider: body.provider,
+    model: body.model,
+    anthropicApiKey: process.env.ANTHROPIC_API_KEY,
+    geminiApiKey: process.env.GEMINI_API_KEY,
+  });
+  if (resolved.provider === "gemini" && !process.env.GEMINI_API_KEY) {
+    return NextResponse.json({ error: "Generation is unavailable until GEMINI_API_KEY is set on the server." }, { status: 503 });
+  }
+  if (resolved.provider === "anthropic" && !process.env.ANTHROPIC_API_KEY) {
     return NextResponse.json({ error: "Generation is unavailable until ANTHROPIC_API_KEY is set on the server." }, { status: 503 });
   }
 
@@ -54,7 +62,8 @@ export async function POST(request: Request) {
   const activeRules = activeRulesSnap.exists ? { id: activeRulesSnap.id, ...(activeRulesSnap.data() as { content: string }) } : null;
   if (!activeRules) return NextResponse.json({ error: "Generation rules are not configured for this account." }, { status: 500 });
   const goldSnapshot = await firestore.collection(`users/${userId}/goldExamples`).get();
-  const examples = goldSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })).sort((left, right) => String((right as any).createdAt ?? "").localeCompare(String((left as any).createdAt ?? ""))) as Array<{ id: string; inputSnippet: string; cardText: string; cardExtra: string; note: string; createdAt?: string }>;
+  type GoldRecord = { id: string; inputSnippet: string; cardText: string; cardExtra: string; note: string; createdAt?: string };
+  const examples = goldSnapshot.docs.map((doc) => ({ id: doc.id, ...(doc.data() as Omit<GoldRecord, "id">) })).sort((left, right) => String(right.createdAt ?? "").localeCompare(String(left.createdAt ?? ""))) as GoldRecord[];
   const selectedExamples = examples
     .map((example) => ({ example, score: relevance(body.text!, example.inputSnippet) }))
     .sort((left, right) => right.score - left.score)
@@ -80,18 +89,15 @@ export async function POST(request: Request) {
     : body.sourceId ?? randomUUID();
   const createdAt = new Date().toISOString();
 
-  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
   let lastError = "The model returned invalid card data.";
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const response = await client.messages.parse({
-        model: body.model || "claude-sonnet-5-5",
-        max_tokens: 7000,
-        system: systemPrompt,
-        output_config: { format: zodOutputFormat(GeneratedCardsSchema) },
-        messages: [{ role: "user", content: `${attempt ? "Previous output failed validation. Correct it and return JSON only.\n\n" : ""}SOURCE MATERIAL\n${body.text}` }],
+      const raw = await resolved.client.generateCards({
+        model: resolved.model,
+        systemPrompt: `${systemPrompt}${attempt ? "\n\nPrevious output failed validation. Correct it and return JSON only." : ""}`,
+        sourceText: body.text,
       });
-      const parsed = GeneratedCardsSchema.safeParse({ cards: response.parsed_output?.cards });
+      const parsed = GeneratedCardsSchema.safeParse(raw);
       if (!parsed.success) {
         lastError = `Generated cards did not match the required format: ${parsed.error.issues[0]?.message ?? "invalid response"}`;
         continue;
@@ -129,6 +135,18 @@ export async function POST(request: Request) {
       }
       return NextResponse.json({ cards: createdCards, sourceId, systemPrompt, injectedExamples: selectedExamples });
     } catch (error) {
+      if (error instanceof ProviderError) {
+        if (error.status === 429) {
+          return NextResponse.json({ error: "Generation limit reached, try again later" }, { status: 429 });
+        }
+        if (error.status === 403) {
+          return NextResponse.json({ error: "The server's Gemini key is not valid or its project is restricted" }, { status: 403 });
+        }
+        if (/malformed JSON/i.test(error.message) && attempt === 0) {
+          lastError = error.message;
+          continue;
+        }
+      }
       lastError = error instanceof Error ? error.message : lastError;
       break;
     }

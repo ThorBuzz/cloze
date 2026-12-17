@@ -52,7 +52,7 @@ export function AuthForm({ mode, disabled = false }: { mode: "sign-in" | "sign-u
     setError("");
     setBusy(true);
     try {
-      const result = await authClient.signIn.google(signup ? "sign-up" : "sign-in");
+      const result = await authClient.signIn.google();
       if (result.error) {
         setError(result.error.message || "Could not sign in with Google.");
         return;

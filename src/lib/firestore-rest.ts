@@ -105,7 +105,7 @@ class RestCollectionRef {
     const firestoreOperator = operator === "==" ? "EQUAL" : "EQUAL";
     return new RestFilteredCollection(this.idToken, this.path, field, firestoreOperator, value);
   }
-  async select(_fields: string[]) { return this.get(); }
+  async select() { return this.get(); }
 }
 
 class RestFilteredCollection {

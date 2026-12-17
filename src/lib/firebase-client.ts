@@ -37,7 +37,8 @@ export async function ensureUserData(user: User) {
   if (!(await getDoc(settingsRef)).exists()) {
     await setDoc(settingsRef, {
       deckName: "MDCG Stage 1::ClozeForge",
-      model: "claude-sonnet-5-5",
+      model: "gemini-3.5-flash-lite",
+      provider: "gemini",
       reduceAnimations: false,
       privacyBannerDismissed: false,
       onboardingComplete: false,

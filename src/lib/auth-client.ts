@@ -23,7 +23,7 @@ export const authClient = {
       try { const credential = await signInWithEmailAndPassword(firebaseAuth, email, password); await ensureUserData(credential.user); return { data: { user: credential.user }, error: null }; }
       catch (error) { return { data: null, error: { message: error instanceof Error ? error.message : "Email or password is incorrect." } }; }
     },
-    google: async (mode: "sign-in" | "sign-up" = "sign-in") => {
+    google: async () => {
       try {
         const provider = new GoogleAuthProvider();
         provider.setCustomParameters({ prompt: "select_account" });

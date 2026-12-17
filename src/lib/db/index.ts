@@ -66,7 +66,8 @@ export async function seedDatabase(userId: string, idToken: string) {
   if (!(await settingsRef.get()).exists) {
     await settingsRef.set({
       deckName: "MDCG Stage 1::ClozeForge",
-      model: "claude-sonnet-5-5",
+      model: "gemini-3.5-flash-lite",
+      provider: "gemini",
       reduceAnimations: false,
       privacyBannerDismissed: false,
       onboardingComplete: false,
