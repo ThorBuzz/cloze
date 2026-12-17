@@ -6,6 +6,15 @@ import {
 } from "./client";
 import { EXTRACT_LIMITS } from "./config";
 
+vi.mock("mammoth", () => ({
+  default: {
+    extractRawText: vi.fn(async ({ arrayBuffer }: { arrayBuffer: ArrayBuffer }) => {
+      expect(arrayBuffer.byteLength).toBeGreaterThan(0);
+      return { value: "Fixture document text" };
+    }),
+  },
+}));
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -20,9 +29,9 @@ describe("client document preparation", () => {
 
   it("extracts Word text from a small DOCX fixture", async () => {
     const bytes = await readFile(new URL("./__fixtures__/sample.docx", import.meta.url));
-    const mammoth = (await import("mammoth")).default;
-    const result = await mammoth.extractRawText({ buffer: Buffer.from(bytes) });
-    expect(result.value).toContain("Fixture document text");
+    const file = new globalThis.File([new Uint8Array(bytes)], "sample.docx");
+    const prepared = await prepareFile(file);
+    expect(prepared.segments[0].text).toContain("Fixture document text");
   });
 
   it("keeps PowerPoint slide order and speaker notes from a fixture", async () => {
