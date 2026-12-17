@@ -55,10 +55,11 @@ html[data-reduce-motion="true"] *,html[data-reduce-motion="true"] *:before,html[
 .auth-switch a { color:var(--green); font-weight:700; text-decoration:none; }
 .auth-divider { display:flex; align-items:center; gap:10px; margin:16px 0 10px; color:var(--muted); font-size:8px; text-transform:uppercase; }
 .auth-divider:before,.auth-divider:after { height:1px; flex:1; background:var(--line); content:""; }
-.auth-google { width:100%; min-height:37px; display:flex; align-items:center; justify-content:center; gap:9px; border:1px solid var(--line); border-radius:4px; background:var(--surface); color:var(--ink); font-size:10px; font-weight:650; cursor:pointer; }
-.auth-google:hover { background:var(--soft); }
-.auth-google:disabled { opacity:.5; cursor:not-allowed; }
-.google-mark { display:grid; width:20px; height:20px; place-items:center; border:1px solid var(--line); border-radius:50%; background:white; color:#4285f4; font:700 12px Georgia,serif; }
+.auth-google { width:100%; min-height:44px; display:flex; align-items:center; justify-content:center; gap:11px; border:1px solid #dadce0; border-radius:6px; background:#fff; color:#3c4043; font-size:13px; font-weight:600; cursor:pointer; box-shadow:0 1px 2px #0000000d; }
+.auth-google:hover { border-color:#c4c7c5; background:#f8fafd; box-shadow:0 1px 3px #00000014; }
+.auth-google:active { background:#f1f3f4; box-shadow:none; }
+.auth-google:disabled { opacity:.55; cursor:not-allowed; }
+.google-mark { width:18px; height:18px; flex:0 0 18px; }
 .account-menu { position:relative; margin:0 3px 18px; }
 .account-trigger { width:100%; min-height:40px; display:flex; align-items:center; gap:8px; padding:5px 7px; border:1px solid var(--line); border-radius:5px; background:var(--surface); color:var(--ink); cursor:pointer; }
 .account-trigger .avatar { flex:0 0 25px; }
