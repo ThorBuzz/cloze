@@ -2,6 +2,8 @@
 
 # dependencies
 /node_modules
+/.next/
+/.vinext/
 *.db
 *.db-shm
 *.db-wal
@@ -16,16 +18,14 @@
 # testing
 /coverage
 
-# next.js
-/.next/
-/out/
-
 # production
 /build
+/dist/
 
 # misc
 .DS_Store
 *.pem
+.vite/
 
 # debug
 npm-debug.log*
@@ -39,15 +39,7 @@ yarn-error.log*
 .dev.vars
 !.dev.vars.example
 
-# vercel
-.vercel
-
 # typescript
 *.tsbuildinfo
-next-env.d.ts
-/dist/
-.vinext/
 .cloudflare/
 .wrangler/
-cd d:\PROJECTS\cloze
-npx wrangler secret put GEMINI_API_KEY --name cloze

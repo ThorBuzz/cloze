@@ -1,6 +1,4 @@
-import "server-only";
-
-const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || process.env.FIREBASE_PROJECT_ID || "quecreator-22932";
+const projectId = process.env.FIREBASE_PROJECT_ID || "quecreator-22932";
 const baseUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents`;
 
 type FirestoreValue =

@@ -1,74 +1,42 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ClozeForge
 
-## ClozeForge
+ClozeForge turns medical study material into source-backed cloze cards for Ghana MDCG Stage 1. Review drafts, save examples and generation rules, organize cards into decks, and export accepted notes for Anki.
 
-ClozeForge turns medical study material into source-backed cloze cards for Ghana MDCG Stage 1. Review cards before accepting them, save corrections as gold examples, then export accepted notes for Anki.
+## Stack and structure
+
+- React + JSX, built with Vite
+- SCSS partials compiled through `src/styles/main.scss`
+- Firebase Authentication and Cloud Firestore
+- Cloudflare Worker API with Gemini and Anthropic generation providers
+
+The app is kept intentionally small: `src/components` contains reusable interface pieces, `src/pages` contains screens, `src/backend` contains Worker routes, and `src/lib` holds shared Firebase, extraction, and card utilities.
 
 ## Run locally
 
-Requirements: Node.js 20+ and npm.
+Requirements: Node.js 20.19+ or 22.12+, and npm.
 
-1. Install dependencies with `npm install`.
-2. Copy `.env.example` to `.env.local` and set `ANTHROPIC_API_KEY` and/or `GEMINI_API_KEY` on the server.
-3. Run `npm run dev` and open [http://localhost:3000](http://localhost:3000).
+1. Install packages with `npm install`.
+2. Copy `.env.example` to `.env.local` and set the public `VITE_FIREBASE_*` configuration for your Firebase project.
+3. Copy `.dev.vars.example` to `.dev.vars` and set the server-side Gemini and/or Anthropic key. Do not put provider keys in `VITE_*` variables.
+4. Enable Email/Password and Google sign-in in Firebase Authentication, and create a Cloud Firestore database.
+5. Run `npm run dev` and open the URL printed by Vite (normally [http://localhost:5173](http://localhost:5173)).
 
-Provider keys are read only by server-side routes and are never returned to the browser. Text documents are parsed locally; scanned PDF pages and selected slide/image content are sent to Gemini only when you explicitly select **Prepare & extract**. Review the scrubbed extracted text before generating; it is sent to the selected card-generation provider only when you choose **Generate cards**. Remove or crop patient identifiers from photos and slides before uploading. Original files and thumbnails are not stored.
-
-Authentication and application data use Firebase: Firebase Authentication stores accounts and Cloud Firestore stores per-user sources, cards, gold examples, rules, and settings. Configure `.env.local` from `.env.example`, enable Email/Password authentication in Firebase Console, and create a Firestore database. Card generation supports Gemini and Anthropic; set `LLM_PROVIDER=gemini` or `anthropic` and configure the matching server key. No analytics are configured.
+Vite's Cloudflare plugin runs the Worker locally, so authenticated `/api` requests use the same backend routes as deployment. Text and office documents are prepared in the browser. Scanned pages and selected image content are sent to Gemini for extraction only after you confirm; remove identifiers from images before uploading. Text is scrubbed before card generation, and original files are not stored.
 
 ## Deploy to Cloudflare
 
-1. Authenticate Wrangler: `npx wrangler login`.
-2. Set Worker secrets: `npx wrangler secret put GEMINI_API_KEY --name cloze` and/or `npx wrangler secret put ANTHROPIC_API_KEY --name cloze`.
-3. Set public Firebase browser variables in the Cloudflare build environment or Vite `.env.production`.
-4. Cloudflare Pages/Workers build command: `npm run build:vinext`.
-5. Cloudflare deploy command: `npm run deploy`.
+1. Authenticate with `npx cf auth login`.
+2. Configure Worker variables and secrets for `FIREBASE_PROJECT_ID`, `GEMINI_API_KEY`, and/or `ANTHROPIC_API_KEY`. Keep AI provider keys server-side.
+3. Configure the public `VITE_FIREBASE_*` values in the Cloudflare build environment.
+4. Run `npm run deploy` to build the Vite app and deploy the Cloudflare Worker and static assets.
 
-For Git-connected Workers Builds, set the deploy command to `npm run deploy`; the script builds Vinext and deploys the generated Worker without invoking legacy `wrangler deploy` directly.
-
-The local Cloudflare/Vinext preview is available at `http://localhost:3001`.
+The Vite build output and Worker entry point are configured in `cloudflare.config.ts`. `npm run build` creates the production build without deploying it.
 
 ## Checks
 
-- `npm run lint`
 - `npm test`
+- `npm run lint`
+- `npm run check:tokens`
 - `npm run build`
 
-## Review and export
-
-Generated cards remain drafts until accepted. The workspace supports keyboard review (`A` accept, `R` reject, `E` edit, `J`/`K` navigate, `S` save as a gold example, and `Ctrl/Cmd+Enter` regenerate). The export view includes accepted cards selected by the user and creates a tab-separated Cloze import file with HTML-formatted Extra and tags in column three.
-
-The app is a study aid, not a clinical reference. Verify guideline-specific claims and dosing against current Ghana guidance before relying on them.
-
-First, run the development server:
-
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Generated cards remain drafts until accepted. Review card text, source quotes, and verification notes before exporting. The app is a study aid, not a clinical reference; verify guideline-specific claims and dosing against current Ghana guidance.

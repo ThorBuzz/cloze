@@ -1,4 +1,3 @@
-import "server-only";
 import { firestoreForToken } from "@/lib/firestore-rest";
 import { exportAnki } from "@/lib/export";
 import type { Card, GoldExample, Source } from "@/lib/schemas";

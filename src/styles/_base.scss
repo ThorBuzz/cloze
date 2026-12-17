@@ -1,0 +1,87 @@
+@use "tokens" as *;
+
+:root {
+  color: $ink;
+  background: $canvas;
+  font-family: "Figtree Variable", "Figtree", sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+  font-weight: 400;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background: $canvas;
+}
+
+button, input, textarea, select { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: 0.56; }
+a { color: inherit; text-decoration: none; }
+svg { flex: 0 0 auto; }
+
+::selection { color: $accent-dark; background: #d7eee6; }
+
+:focus-visible {
+  outline: 3px solid rgba(22, 118, 101, 0.32);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.eyebrow {
+  margin: 0 0 8px;
+  color: $accent;
+  font-size: 0.73rem;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+h1, h2, h3, p { margin-top: 0; }
+
+h1, h2, h3 {
+  color: $ink;
+  letter-spacing: -0.035em;
+}
+
+h1, h2 { font-family: "Fraunces Variable", Georgia, serif; }
+
+h1 { margin-bottom: 10px; font-size: clamp(2rem, 3.2vw, 2.8rem); font-weight: 550; line-height: 1.1; }
+h2 { margin-bottom: 7px; font-size: 1.28rem; font-weight: 550; line-height: 1.25; }
+h3 { margin-bottom: 7px; font-size: 1rem; font-weight: 650; letter-spacing: -0.02em; }
+
+p { color: $muted; line-height: 1.6; }
+
+.entry-loading {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+}
+
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  scroll-behavior: auto !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}

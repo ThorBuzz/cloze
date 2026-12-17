@@ -1,0 +1,349 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  FileText,
+  Image,
+  LoaderCircle,
+  ShieldCheck,
+  Sparkles,
+  Upload,
+} from "lucide-react";
+import { api } from "@/components/api";
+import { Button, ErrorMessage, Field, LoadingState, PageHeader, Surface, TextAreaField } from "@/components/ui";
+import { EXTRACT_LIMITS } from "@/lib/extract/config";
+import { makeImageBatches, prepareFile } from "@/lib/extract/client";
+import { scrubSourceIdentifiers } from "@/lib/extract/privacy";
+
+const STEPS = [
+  { id: "source", label: "Add source" },
+  { id: "options", label: "Set up" },
+  { id: "complete", label: "Ready" },
+];
+
+export function CreatePage() {
+  const fileInput = useRef(null);
+  const [step, setStep] = useState("source");
+  const [title, setTitle] = useState("");
+  const [text, setText] = useState("");
+  const [files, setFiles] = useState([]);
+  const [pageRange, setPageRange] = useState("");
+  const [includeSlideImages, setIncludeSlideImages] = useState(false);
+  const [imageConsent, setImageConsent] = useState(false);
+  const [decks, setDecks] = useState([]);
+  const [settings, setSettings] = useState(null);
+  const [deckId, setDeckId] = useState("");
+  const [model, setModel] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState("");
+  const [error, setError] = useState("");
+  const [result, setResult] = useState(null);
+  const navigate = useNavigate();
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const [nextDecks, nextSettings] = await Promise.all([
+        api("/api/decks"),
+        api("/api/settings"),
+      ]);
+      setDecks(nextDecks);
+      setSettings(nextSettings);
+      setDeckId(nextDecks.find((deck) => deck.isInbox)?.id || nextDecks[0]?.id || "");
+      setModel(nextSettings?.model || "gemini-3.5-flash-lite");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not load the card creator.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const wordCount = useMemo(() => text.trim() ? text.trim().split(/\s+/).length : 0, [text]);
+  const overLimit = text.length > 30000;
+  const imageExtractionPossible = files.some((file) =>
+    /\.(pdf|jpe?g|png|webp|heic|heif)$/i.test(file.name)
+      || (includeSlideImages && /\.pptx$/i.test(file.name)),
+  );
+  const stepIndex = STEPS.findIndex((item) => item.id === step);
+
+  function assignFiles(selected) {
+    setError("");
+    setImageConsent(false);
+    if (selected.length > EXTRACT_LIMITS.maxFilesPerRun) {
+      setError(`Choose no more than ${EXTRACT_LIMITS.maxFilesPerRun} files at a time.`);
+      if (fileInput.current) fileInput.current.value = "";
+      return;
+    }
+    const tooLarge = selected.find((file) => file.size > EXTRACT_LIMITS.maxFileBytes);
+    if (tooLarge) {
+      setError(`${tooLarge.name} is larger than 25 MB.`);
+      if (fileInput.current) fileInput.current.value = "";
+      return;
+    }
+    setFiles(selected);
+  }
+
+  function chooseFiles(event) {
+    assignFiles([...(event.target.files ?? [])]);
+    event.target.value = "";
+  }
+
+  async function extractImages(images) {
+    if (images.length > EXTRACT_LIMITS.maxImagesPerSession) {
+      throw new Error(`Include no more than ${EXTRACT_LIMITS.maxImagesPerSession} scanned pages or images in one run.`);
+    }
+    const extracted = new Map();
+    const batches = makeImageBatches(images);
+    for (const [batchIndex, batch] of batches.entries()) {
+      setProgress(`Reading images · batch ${batchIndex + 1} of ${batches.length}`);
+      const form = new FormData();
+      const metadata = batch.map((image, index) => {
+        const field = `image-${index}`;
+        form.append(field, image.blob, `${field}.jpg`);
+        return { field, marker: image.marker };
+      });
+      form.append("metadata", JSON.stringify({ images: metadata }));
+      const response = await api("/api/extract", { method: "POST", body: form });
+      for (const item of response.results) extracted.set(item.marker, item.text);
+    }
+    return extracted;
+  }
+
+  async function readFiles() {
+    if (!files.length) return text.trim();
+    const sections = [];
+    let totalImages = 0;
+    for (const [index, file] of files.entries()) {
+      setProgress(`Preparing ${file.name} · ${index + 1} of ${files.length}`);
+      const prepared = await prepareFile(file, { pageRange, includeSlideImages });
+      totalImages += prepared.images.length;
+      if (totalImages > EXTRACT_LIMITS.maxImagesPerSession) {
+        throw new Error(`Choose files with no more than ${EXTRACT_LIMITS.maxImagesPerSession} scanned pages or images total.`);
+      }
+      const extracted = await extractImages(prepared.images);
+      const content = prepared.segments
+        .map((segment) => segment.text || extracted.get(segment.marker) || "")
+        .filter(Boolean)
+        .join("\n\n");
+      sections.push(`## ${file.name}\n\n${content}`);
+    }
+    return [text.trim(), ...sections].filter(Boolean).join("\n\n").trim();
+  }
+
+  async function continueToOptions() {
+    setError("");
+    setBusy(true);
+    try {
+      const extractedText = await readFiles();
+      const cleanText = scrubSourceIdentifiers(extractedText);
+      if (cleanText.length < 40) throw new Error("Add at least a few sentences of source material before continuing.");
+      if (cleanText.length > 30000) throw new Error("This source is longer than 30,000 characters. Select fewer pages or trim the text.");
+      setText(cleanText);
+      setStep("options");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not read the selected material.");
+    } finally {
+      setBusy(false);
+      setProgress("");
+    }
+  }
+
+  async function generateCards() {
+    setError("");
+    setBusy(true);
+    setProgress("Creating focused cards from your source");
+    try {
+      const response = await api("/api/generate", {
+        method: "POST",
+        body: JSON.stringify({
+          title: title.trim() || files[0]?.name.replace(/\.[^.]+$/, "") || "Study notes",
+          text: scrubSourceIdentifiers(text),
+          deckId: deckId || undefined,
+          model: model || undefined,
+          provider: settings?.provider || undefined,
+        }),
+      });
+      setResult(response);
+      try {
+        localStorage.setItem("clozeforge-last-prompt", JSON.stringify({
+          systemPrompt: response.systemPrompt || "",
+          injectedExamples: response.injectedExamples || [],
+          createdAt: new Date().toISOString(),
+        }));
+      } catch (cause) {
+        console.warn("The prompt inspector could not be updated.", cause);
+      }
+      setStep("complete");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Card generation failed.");
+    } finally {
+      setBusy(false);
+      setProgress("");
+    }
+  }
+
+  async function dismissPrivacyReminder() {
+    setError("");
+    setBusy(true);
+    try {
+      const saved = await api("/api/settings", {
+        method: "PUT",
+        body: JSON.stringify({ ...settings, privacyBannerDismissed: true }),
+      });
+      setSettings(saved);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not save your privacy preference.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (loading) return <LoadingState label="Preparing your card creator" />;
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="A simple three-step workflow"
+        title="Create useful cards from trusted material."
+        description="Add a source, choose where your cards belong, and let AI prepare a first draft."
+      />
+      {error && <ErrorMessage onRetry={load}>{error}</ErrorMessage>}
+      {settings && !settings.privacyBannerDismissed && (
+        <div className="notice notice--privacy" role="note">
+          <ShieldCheck size={17} />
+          <span>Remove identifiers from images before upload. Scanned pages are sent to Gemini for transcription after you confirm below.</span>
+          <Button variant="ghost" size="small" onClick={dismissPrivacyReminder} loading={busy}>Dismiss</Button>
+        </div>
+      )}
+      <div className="creation-steps" aria-label="Creation progress">
+        {STEPS.map((item, index) => (
+          <div className={`creation-step${index <= stepIndex ? " is-active" : ""}`} key={item.id}>
+            <span className="creation-step-number">{index < stepIndex ? <Check size={14} /> : index + 1}</span>
+            <span>{item.label}</span>
+          </div>
+        ))}
+      </div>
+
+      {step === "source" && (
+        <Surface className="creation-panel">
+          <div className="section-heading">
+            <div><h2>Start with your source</h2><p>Paste text or upload notes. Personal identifiers are removed before generation.</p></div>
+          </div>
+          <div className="create-input-grid">
+            <TextAreaField
+              label="Source material"
+              placeholder="Paste lecture notes, textbook excerpts, or a clinical vignette…"
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              rows={13}
+              maxLength={32000}
+              hint={`${text.length.toLocaleString()} / 30,000 characters · ${wordCount.toLocaleString()} words`}
+            />
+            <div className="upload-column">
+              <button type="button" className="upload-zone" onClick={() => fileInput.current?.click()} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); assignFiles([...event.dataTransfer.files]); }}>
+                <span className="upload-icon"><Upload size={19} /></span>
+                <strong>Upload study material</strong>
+                <span>PDF, DOCX, PPTX, TXT, Markdown, or images</span>
+                <small>Maximum 25 MB per file</small>
+              </button>
+              <input ref={fileInput} className="visually-hidden" type="file" multiple accept=".pdf,.docx,.pptx,.txt,.md,.jpg,.jpeg,.png,.webp,.heic,.heif" onChange={chooseFiles} />
+              {files.length > 0 && (
+                <div className="selected-files">
+                  {files.map((file) => <div className="selected-file" key={`${file.name}-${file.lastModified}`}><FileText size={15} /><span>{file.name}</span><small>{formatBytes(file.size)}</small></div>)}
+                  <button type="button" className="text-button" onClick={() => setFiles([])}>Remove all</button>
+                </div>
+              )}
+              {files.some((file) => /\.pdf$/i.test(file.name)) && (
+                <Field label="PDF pages (optional)" placeholder="All pages, or e.g. 1-3, 5" value={pageRange} onChange={(event) => setPageRange(event.target.value)} />
+              )}
+              {files.some((file) => /\.pptx$/i.test(file.name)) && (
+                <label className="check-option"><input type="checkbox" checked={includeSlideImages} onChange={(event) => { setIncludeSlideImages(event.target.checked); setImageConsent(false); }} /><span>Read embedded slide images too</span></label>
+              )}
+              <div className="privacy-note"><Image size={15} /><span>Text is scrubbed before generation. Scanned pages or selected images are sent to Gemini for transcription.</span></div>
+              {imageExtractionPossible && (
+                <label className="check-option check-option--consent">
+                  <input type="checkbox" checked={imageConsent} onChange={(event) => setImageConsent(event.target.checked)} />
+                  <span>I understand image content may be sent to Gemini. I have removed identifiers from these images.</span>
+                </label>
+              )}
+            </div>
+          </div>
+          {overLimit && <p className="inline-error">Trim your source to 30,000 characters before continuing.</p>}
+          {progress && <p className="progress-note"><LoaderCircle size={16} className="loading-spinner" />{progress}</p>}
+          <div className="panel-footer">
+            <span className="field-hint">Only use material you’re allowed to study from.</span>
+            <Button onClick={continueToOptions} loading={busy} disabled={overLimit || (!text.trim() && !files.length) || (imageExtractionPossible && !imageConsent)}>Continue <ArrowRight size={16} /></Button>
+          </div>
+        </Surface>
+      )}
+
+      {step === "options" && (
+        <Surface className="creation-panel">
+          <div className="section-heading">
+            <div><h2>Set up your card set</h2><p>Choose a name, deck, and model before generating.</p></div>
+            <Button variant="ghost" onClick={() => setStep("source")}><ArrowLeft size={15} /> Edit source</Button>
+          </div>
+          <div className="generation-layout">
+            <div className="form-stack">
+              <Field label="Source title" value={title} onChange={(event) => setTitle(event.target.value)} placeholder={files[0]?.name.replace(/\.[^.]+$/, "") || "Study notes"} maxLength={120} />
+              <label className="field">
+                <span className="field-label">Save cards to</span>
+                <select className="input" value={deckId} onChange={(event) => setDeckId(event.target.value)}>
+                  {decks.map((deck) => <option value={deck.id} key={deck.id}>{deck.name}</option>)}
+                </select>
+              </label>
+              <label className="field">
+                <span className="field-label">AI model</span>
+                <select className="input" value={model} onChange={(event) => setModel(event.target.value)}>
+                  <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite · Fast</option>
+                  <option value="gemini-4-carbon">Gemini 4 Carbon · Detailed</option>
+                  <option value="claude-haiku-5-5">Claude Haiku 5.5 · Fast</option>
+                  <option value="claude-sonnet-5-5">Claude Sonnet 5.5 · Detailed</option>
+                  <option value="claude-opus-5-5">Claude Opus 5.5 · Advanced</option>
+                </select>
+                <span className="field-hint">Your account’s configured provider must have a server API key.</span>
+              </label>
+              <div className="generation-tip"><Sparkles size={17} /><span>Cards stay as drafts until you review and accept them.</span></div>
+            </div>
+            <div className="source-preview">
+              <span className="preview-label">SOURCE PREVIEW</span>
+              <h3>{title || files[0]?.name.replace(/\.[^.]+$/, "") || "Study notes"}</h3>
+              <p>{text.slice(0, 620)}{text.length > 620 ? "…" : ""}</p>
+              <span className="preview-count">{wordCount.toLocaleString()} words</span>
+            </div>
+          </div>
+          {progress && <p className="progress-note"><LoaderCircle size={16} className="loading-spinner" />{progress}</p>}
+          <div className="panel-footer">
+            <button type="button" className="text-button" onClick={() => setStep("source")}><ArrowLeft size={15} /> Back to source</button>
+            <Button onClick={generateCards} loading={busy}><Sparkles size={16} /> Generate cards</Button>
+          </div>
+        </Surface>
+      )}
+
+      {step === "complete" && (
+        <Surface className="complete-panel">
+          <span className="complete-icon"><CheckCircle2 size={26} /></span>
+          <p className="eyebrow">First draft ready</p>
+          <h2>{result?.cards?.length ?? 0} cards are ready for review.</h2>
+          <p>Check the cloze, source quotes, and any verification notes before accepting your cards.</p>
+          <div className="complete-actions">
+            <Button onClick={() => navigate(`/review?sourceId=${encodeURIComponent(result?.sourceId || "")}`)}>Review cards <ArrowRight size={16} /></Button>
+            <Button variant="secondary" onClick={() => { setStep("source"); setText(""); setTitle(""); setFiles([]); setResult(null); }}>Create another set</Button>
+          </div>
+          <Link className="subtle-link" to="/train?tab=inspector">View the generation prompt</Link>
+        </Surface>
+      )}
+    </>
+  );
+}
+
+function formatBytes(bytes) {
+  return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}

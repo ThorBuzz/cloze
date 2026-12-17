@@ -1,7 +1,5 @@
-"use client";
-
 import { useEffect, useState } from "react";
-import { GoogleAuthProvider, createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword, signInWithPopup, signOut, updateProfile, type User } from "firebase/auth";
+import { GoogleAuthProvider, createUserWithEmailAndPassword, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, signOut, updateProfile, type User } from "firebase/auth";
 import { ensureUserData, firebaseAuth } from "@/lib/firebase-client";
 
 export async function authenticatedFetch(input: RequestInfo | URL, init: RequestInit = {}) {
@@ -34,6 +32,19 @@ export const authClient = {
         return { data: null, error: { message: error instanceof Error ? error.message : "Could not sign in with Google." } };
       }
     },
+  },
+  resetPassword: async ({ email }: { email: string }) => {
+    try { await sendPasswordResetEmail(firebaseAuth, email); return { error: null }; }
+    catch (error) { return { error: { message: error instanceof Error ? error.message : "Could not send the password reset email." } }; }
+  },
+  sendVerificationEmail: async () => {
+    try {
+      if (!firebaseAuth.currentUser) throw new Error("Sign in before requesting a verification email.");
+      await sendEmailVerification(firebaseAuth.currentUser);
+      return { error: null };
+    } catch (error) {
+      return { error: { message: error instanceof Error ? error.message : "Could not send the verification email." } };
+    }
   },
   signOut: async () => { await signOut(firebaseAuth); },
   useSession: () => {
