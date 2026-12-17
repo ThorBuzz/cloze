@@ -12,9 +12,21 @@
 
 @media (max-width: 900px) {
   .auth-page { padding: 0; }
-  .auth-layout { width: min(560px, 100%); min-height: 100vh; grid-template-columns: 1fr; }
-  .auth-main { min-height: 100vh; padding: 24px clamp(20px, 6vw, 36px); }
-  .auth-showcase { display: none; }
+  .auth-layout { width: min(560px, 100%); min-height: 100vh; grid-template-columns: 1fr; align-content: start; gap: 14px; padding: 20px; }
+  .auth-main { display: contents; }
+  .auth-topline { grid-row: 1; width: 100%; margin: 0 auto 4px; }
+  .auth-showcase { grid-row: 2; grid-template-rows: auto auto; gap: 10px; padding: 14px 16px; border-radius: 14px; }
+  .auth-showcase-top, .auth-showcase-bottom { display: none; }
+  .auth-showcase-copy { max-width: none; }
+  .auth-showcase-eyebrow { margin-bottom: 4px; font-size: 0.56rem; }
+  .auth-showcase-copy h2 { margin: 0; font-family: "Figtree Variable", sans-serif; font-size: 1.03rem; font-weight: 650; letter-spacing: -0.02em; line-height: 1.3; }
+  .auth-showcase-copy h2 br, .auth-showcase-copy > p:last-child { display: none; }
+  .auth-study-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 12px; padding: 10px 13px; border-radius: 11px; }
+  .auth-study-card-top, .auth-study-card-bottom { display: none; }
+  .auth-study-prompt { margin: 0; font-size: 0.63rem; }
+  .auth-study-answer { grid-column: 2; font-size: 0.98rem; }
+  .auth-card { grid-row: 3; width: 100%; }
+  .auth-privacy { grid-row: 4; width: 100%; margin: 0; }
 }
 
 @media (max-width: 760px) {
@@ -90,6 +102,7 @@
   .panel-footer > .button { width: 100%; }
   .panel-footer > .text-button { min-height: 34px; }
   .auth-main { padding: 20px 16px; }
+  .auth-layout { gap: 12px; padding: 16px; }
   .auth-card { padding: 24px 20px; }
   .complete-panel { padding: 35px 18px; }
   .complete-actions { width: 100%; flex-direction: column; }

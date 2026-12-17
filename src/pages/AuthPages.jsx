@@ -1,13 +1,31 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { gsap } from "gsap";
 import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, Mail, Sparkles } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { Button, ErrorMessage, Field } from "@/components/ui";
 
 function AuthFrame({ eyebrow, title, description, children, footer }) {
+  const layoutRef = useRef(null);
+
+  useEffect(() => {
+    const motion = gsap.matchMedia();
+    motion.add("(prefers-reduced-motion: no-preference)", () => {
+      const context = gsap.context(() => {
+        gsap.timeline({ defaults: { ease: "power3.out" } })
+          .from(".auth-topline", { autoAlpha: 0, y: -10, duration: 0.4 })
+          .from(".auth-showcase", { autoAlpha: 0, y: 18, duration: 0.55 }, "-=0.16")
+          .from(".auth-card", { autoAlpha: 0, y: 16, duration: 0.5 }, "-=0.28")
+          .from(".auth-study-card", { autoAlpha: 0, y: 12, duration: 0.4 }, "-=0.25");
+      }, layoutRef);
+      return () => context.revert();
+    });
+    return () => motion.revert();
+  }, []);
+
   return (
     <main className="auth-page">
-      <div className="auth-layout">
+      <div className="auth-layout" ref={layoutRef}>
         <div className="auth-main">
           <div className="auth-topline">
             <Link className="brand" to="/">
@@ -34,7 +52,7 @@ function AuthFrame({ eyebrow, title, description, children, footer }) {
           </div>
           <div className="auth-showcase-copy">
             <p className="auth-showcase-eyebrow">MADE FOR ACTIVE RECALL</p>
-            <h2>Make your notes<br />work harder.</h2>
+            <h2>Make your notes{" "}<br />work harder.</h2>
             <p>Turn trusted material into focused cloze cards, then make every review count.</p>
           </div>
           <div className="auth-study-card">

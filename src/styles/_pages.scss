@@ -186,7 +186,8 @@
 .auth-showcase-eyebrow { margin-bottom: 13px; color: #d7c77f; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.14em; }
 .auth-showcase-copy h2 { margin-bottom: 13px; color: #f8f8ef; font-size: clamp(2.4rem, 4vw, 3.65rem); line-height: 1.04; }
 .auth-showcase-copy > p:last-child { max-width: 390px; margin: 0; color: rgba(244, 249, 245, 0.72); font-size: 0.9rem; line-height: 1.65; }
-.auth-study-card { padding: clamp(20px, 2.5vw, 30px); border: 1px solid rgba(255, 255, 255, 0.72); border-radius: $radius; background: #f7f5eb; box-shadow: 0 18px 48px rgba(5, 37, 31, 0.18); color: $ink; }
+.auth-study-card { padding: clamp(20px, 2.5vw, 30px); border: 1px solid rgba(255, 255, 255, 0.72); border-radius: $radius; background: #f7f5eb; box-shadow: 0 18px 48px rgba(5, 37, 31, 0.18); color: $ink; transition: transform 180ms ease, box-shadow 180ms ease; }
+.auth-showcase:hover .auth-study-card { transform: translateY(-3px); box-shadow: 0 23px 54px rgba(5, 37, 31, 0.24); }
 .auth-study-card-top { margin-bottom: 27px; }
 .auth-study-tag { padding: 6px 9px; border-radius: 999px; background: #e7eee6; color: $accent-dark; font-size: 0.6rem; font-weight: 700; letter-spacing: 0.09em; }
 .auth-study-count { color: $ink; font-size: 0.82rem; font-weight: 700; }
@@ -215,6 +216,10 @@
 .auth-privacy { align-self: end; width: min(540px, 100%); margin: 18px auto 0; }
 .auth-note { margin: 13px 0 0; font-size: 0.75rem; text-align: center; }
 .success-panel { display: flex; align-items: flex-start; gap: 9px; padding: 12px; border: 1px solid #d5e9dd; border-radius: 9px; background: #f2faf5; color: #356c4e; font-size: 0.78rem; line-height: 1.5; }
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-study-card { transition: none; }
+}
 
 .review-card .form-stack { margin: 4px 0 12px; }
 
