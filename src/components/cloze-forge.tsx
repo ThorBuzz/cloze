@@ -24,6 +24,8 @@ import {
 import { scrubSourceIdentifiers } from "@/lib/extract/privacy";
 
 type Screen = "workspace" | "examples" | "rules" | "export" | "settings" | "prompt";
+type WorkspaceStep = "add" | "check" | "review" | "export";
+type WorkspaceLayout = "focus" | "classic";
 type InjectedExample = Pick<GoldExample, "id" | "inputSnippet" | "cardText" | "cardExtra" | "note">;
 type UploadStatus = "queued" | "optimizing" | "extracting" | "done" | "error";
 type UploadEntry = {
@@ -133,6 +135,20 @@ function chunksByHeading(value: string) {
   return chunks;
 }
 
+function renderClozePreview(text: string, side: "front" | "back", active = 1) {
+  const preview = previewClozes(text, side, active);
+  if (side === "back") return preview;
+  return preview.split(/(\[[^\]]*\])/g).map((part, index) => part.startsWith("[") && part.endsWith("]")
+    ? <span className="cloze-blank" aria-label="Hidden answer" key={index}>{part.slice(1, -1) || "\u00a0"}</span>
+    : part);
+}
+
+function EmptyIllustration({ kind }: { kind: "source" | "cards" | "reviewed" }) {
+  if (kind === "source") return <svg className="empty-illustration" viewBox="0 0 96 72" aria-hidden="true"><path d="M12 17c13-6 25-3 36 4v39c-11-7-23-10-36-4zM84 17c-13-6-25-3-36 4v39c11-7 23-10 36-4z" fill="none" stroke="currentColor" strokeWidth="2"/><path d="M23 27c7-2 13-1 18 2M23 36c7-2 13-1 18 2M73 27c-7-2-13-1-18 2M73 36c-7-2-13-1-18 2" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2"/><path d="M39 52h18" stroke="var(--gold)" strokeLinecap="round" strokeWidth="3"/></svg>;
+  if (kind === "cards") return <svg className="empty-illustration" viewBox="0 0 96 72" aria-hidden="true"><rect x="17" y="12" width="48" height="42" rx="5" fill="none" stroke="currentColor" strokeWidth="2"/><path d="M27 24h26M27 33h14M27 43h19" stroke="currentColor" strokeLinecap="round" strokeWidth="2"/><path d="M61 27h18v34H34v-7" fill="var(--surface)" stroke="currentColor" strokeLinejoin="round" strokeWidth="2"/><path d="M50 46h16" stroke="var(--gold)" strokeLinecap="round" strokeWidth="3"/></svg>;
+  return <svg className="empty-illustration" viewBox="0 0 96 72" aria-hidden="true"><circle cx="48" cy="36" r="25" fill="none" stroke="currentColor" strokeWidth="2"/><path d="m36 36 8 8 17-18" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="3"/><path d="M37 56h22" stroke="var(--gold)" strokeLinecap="round" strokeWidth="3"/></svg>;
+}
+
 function markedSource(text: string, quote: string) {
   const ranges = [
     ...[...text.matchAll(/\b(?:Mr|Mrs|Ms|Dr)\.?\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\b|\b(?:Patient|Name)\s*[:#-]?\s*[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?|\b(?:MRN|UHID|Hospital\s*(?:No|Number|ID))\s*[:#-]?\s*[A-Z0-9-]+|\b[A-Z]{2,}\d{4,}\b|\b\d{8,}\b/g)].map((match) => ({ start: match.index ?? 0, end: (match.index ?? 0) + match[0].length, type: "privacy" })),
@@ -155,6 +171,16 @@ function markedSource(text: string, quote: string) {
 
 export default function ClozeForge() {
   const [screen, setScreen] = useState<Screen>("workspace");
+  const [workspaceStep, setWorkspaceStep] = useState<WorkspaceStep>("add");
+  const [workspaceLayout, setWorkspaceLayout] = useState<WorkspaceLayout>("focus");
+  const [stepInitialized, setStepInitialized] = useState(false);
+  const [showSourceQuote, setShowSourceQuote] = useState(false);
+  const [showAllCards, setShowAllCards] = useState(false);
+  const [showOptions, setShowOptions] = useState(false);
+  const [showCardBack, setShowCardBack] = useState(false);
+  const [reviewEditing, setReviewEditing] = useState(false);
+  const [generationFailed, setGenerationFailed] = useState(false);
+  const [clozeIndex, setClozeIndex] = useState(1);
   const [sourceText, setSourceText] = useState(studyText);
   const [sourceTitle, setSourceTitle] = useState("Approach to severe falciparum malaria");
   const [source, setSource] = useState<Source>({ id: sourceId, title: "Approach to severe falciparum malaria", rawText: studyText, createdAt: new Date().toISOString() });
@@ -204,7 +230,18 @@ export default function ClozeForge() {
   const transitionDuration = reduceMotion || systemReducedMotion ? 0 : 0.16;
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const requestedStep = params.get("step");
+    const validSteps: WorkspaceStep[] = ["add", "check", "review", "export"];
+    const rememberedStep = localStorage.getItem(`clozeforge-step:${params.get("source") ?? sourceId}`);
+    const initialStep = validSteps.includes(requestedStep as WorkspaceStep)
+      ? requestedStep as WorkspaceStep
+      : validSteps.includes(rememberedStep as WorkspaceStep) ? rememberedStep as WorkspaceStep : "add";
+    const savedLayout = localStorage.getItem("clozeforge-layout");
     const preferenceFrame = window.requestAnimationFrame(() => {
+      setWorkspaceStep(initialStep);
+      setStepInitialized(true);
+      if (savedLayout === "classic" || savedLayout === "focus") setWorkspaceLayout(savedLayout);
       const saved = localStorage.getItem("clozeforge-settings");
       if (saved) try {
         const settings = JSON.parse(saved) as { dark?: boolean };
@@ -226,25 +263,51 @@ export default function ClozeForge() {
       if (!response.ok) return;
       const data = await response.json() as { sources?: Source[]; cards?: Card[]; goldExamples?: GoldExample[]; ruleSets?: RuleSet[] };
       setExamples(data.goldExamples ?? []);
+      let workspaceSourceId = sourceId;
       if (Array.isArray(data.sources) && data.sources.length) {
         const latestSource = data.sources.at(-1)!;
+        workspaceSourceId = latestSource.id;
         setSource(latestSource);
         setSourceTitle(latestSource.title);
         setSourceText(latestSource.rawText);
       } else if (Array.isArray(data.sources)) {
         const newSourceId = crypto.randomUUID();
+        workspaceSourceId = newSourceId;
         setSource({ id: newSourceId, title: "", rawText: "", createdAt: new Date().toISOString() });
         setSourceTitle("");
         setSourceText("");
       }
       if (Array.isArray(data.cards)) {
         setCards(data.cards);
-        setSelectedId(data.cards[0]?.id ?? "");
+        const rememberedCard = localStorage.getItem(`clozeforge-card:${workspaceSourceId}`);
+        setSelectedId(data.cards.find((card) => card.id === rememberedCard)?.id ?? data.cards[0]?.id ?? "");
       }
       const active = data.ruleSets?.find((item) => item.isActive);
       if (active) { setActiveRules(active); setRules(active.content); }
     }).catch(() => undefined).finally(() => setWorkspaceLoaded(true));
     return () => window.cancelAnimationFrame(preferenceFrame);
+  }, []);
+
+  useEffect(() => {
+    if (!stepInitialized) return;
+    const params = new URLSearchParams(window.location.search);
+    params.set("source", source.id);
+    params.set("step", workspaceStep);
+    window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
+    localStorage.setItem(`clozeforge-step:${source.id}`, workspaceStep);
+  }, [source.id, stepInitialized, workspaceStep]);
+
+  useEffect(() => {
+    if (selectedId) localStorage.setItem(`clozeforge-card:${source.id}`, selectedId);
+  }, [selectedId, source.id]);
+
+  useEffect(() => {
+    const restoreStep = () => {
+      const step = new URLSearchParams(window.location.search).get("step");
+      if (step === "add" || step === "check" || step === "review" || step === "export") setWorkspaceStep(step);
+    };
+    window.addEventListener("popstate", restoreStep);
+    return () => window.removeEventListener("popstate", restoreStep);
   }, []);
 
   useEffect(() => {
@@ -280,10 +343,13 @@ export default function ClozeForge() {
       }
       if (event.key.toLowerCase() === "a") setStatus("accepted");
       else if (event.key.toLowerCase() === "r") setStatus("rejected");
+      else if (event.key.toLowerCase() === "e" && workspaceLayout === "focus" && workspaceStep === "review") { setReviewEditing(true); setTimeout(() => cardRef.current?.focus(), 0); }
       else if (event.key.toLowerCase() === "e") cardRef.current?.focus();
       else if (event.key.toLowerCase() === "s") void saveExample();
       else if (event.key.toLowerCase() === "j") moveCard(1);
       else if (event.key.toLowerCase() === "k") moveCard(-1);
+      else if (workspaceLayout === "focus" && workspaceStep === "review" && event.key === "ArrowRight") moveCard(1);
+      else if (workspaceLayout === "focus" && workspaceStep === "review" && event.key === "ArrowLeft") moveCard(-1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -300,6 +366,21 @@ export default function ClozeForge() {
     const nextDraft = cards.find((card) => card.id !== selected.id && card.status === "draft");
     if (nextDraft) setSelectedId(nextDraft.id);
     setMessage(status === "accepted" ? "Card accepted." : "Card rejected.");
+  }
+
+  function navigateStep(step: WorkspaceStep) {
+    setWorkspaceStep(step);
+    const params = new URLSearchParams(window.location.search);
+    params.set("source", source.id);
+    params.set("step", step);
+    window.history.pushState(null, "", `${window.location.pathname}?${params.toString()}`);
+    localStorage.setItem(`clozeforge-step:${source.id}`, step);
+    if (step === "review") {
+      setFilter("all");
+      setShowCardBack(false);
+      setReviewEditing(false);
+    }
+    if (step === "export" && workspaceLayout === "focus") setExportIds(accepted.map((card) => card.id));
   }
 
   function moveCard(direction: number) {
@@ -321,6 +402,7 @@ export default function ClozeForge() {
     if (!sourceText.trim()) { setMessage("Add study material before generating."); sourceRef.current?.focus(); return; }
     if (sourceText.length > 30000) { setMessage("This source exceeds the 30,000-character limit. Split it into smaller sections before generating."); return; }
     if (sourceWordCount > 1500 && !chunking) { setMessage("Enable auto-chunking for sources over 1,500 words."); return; }
+    setGenerationFailed(false);
     setBusy(true);
     const batches = sourceWordCount > 1500 ? chunks : [sourceText];
     setMessage(batches.length > 1 ? `Generating ${batches.length} chunks...` : "Generating source-backed cards...");
@@ -339,7 +421,8 @@ export default function ClozeForge() {
       setSelectedId(generated[0].id);
       setSource({ ...source, title: sourceTitle, rawText: sourceText });
       setMessage(`${generated.length} draft cards generated. Review each before export.`);
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Generation failed. Please retry."); }
+      if (workspaceLayout === "focus") navigateStep("review");
+    } catch (error) { setGenerationFailed(true); setMessage(error instanceof Error ? error.message : "Generation failed. Please retry."); }
     finally { setBusy(false); }
   }
 
@@ -590,7 +673,86 @@ export default function ClozeForge() {
 
   const updateGold = (id: string, update: Partial<GoldExample>) => setExamples((current) => current.map((example) => example.id === id ? { ...example, ...update } : example));
 
+  function focusWorkspace() {
+    const steps: WorkspaceStep[] = ["add", "check", "review", "export"];
+    const draftCount = cards.filter((card) => card.status === "draft").length;
+    const acceptedCount = accepted.length;
+    const currentIndex = cards.findIndex((card) => card.id === selected?.id);
+    const clozeIndexes = selected ? [...new Set(parseClozes(selected.text).map((cloze) => cloze.index))].sort((a, b) => a - b) : [];
+    const currentClozeIndex = clozeIndexes.includes(clozeIndex) ? clozeIndex : clozeIndexes[0] ?? 1;
+    const canCheck = Boolean(sourceText.trim()) && !busy && !extracting && !hasPendingUploads;
+    const privacyNote = privacyBanner && <div className="focus-privacy"><ShieldCheck size={15} /><span>Photos and slides may contain patient identifiers. Remove or crop them first.</span><button aria-label="Dismiss privacy reminder" onClick={() => setPrivacyBanner(false)}><X size={15} /></button></div>;
+    const stepper = <nav className="focus-stepper" aria-label="Workspace steps">{steps.map((step, index) => {
+      const titles = ["Add", "Check", "Review", "Export"];
+      const complete = steps.indexOf(workspaceStep) > index;
+      const allowed = step === "add" || (step === "check" && Boolean(sourceText.trim())) || (step === "review" && cards.length > 0) || (step === "export" && acceptedCount > 0);
+      return <button key={step} type="button" className={`step-node ${workspaceStep === step ? "current" : ""} ${complete ? "complete" : ""}`} aria-current={workspaceStep === step ? "step" : undefined} disabled={!allowed} onClick={() => navigateStep(step)}><span className="step-number">{complete ? <Check size={15} /> : index + 1}</span><span>{titles[index]}</span></button>;
+    })}</nav>;
+
+    let panel: React.ReactNode;
+    if (workspaceStep === "add") {
+      panel = <section className="focus-panel add-panel">
+        <header className="focus-heading"><button className="focus-options-trigger" type="button" onClick={() => setShowOptions(true)}><Settings2 size={15} /> Options</button><p className="eyebrow">NEW SESSION</p><h1>Paste your notes, we’ll turn them into cards.</h1><p>Start with text or add a document, slides, PDF, or image.</p></header>
+        {privacyNote}
+        <div className="focus-stats"><div><strong>{cards.length}</strong><span>cards</span></div><div><strong>{acceptedCount}</strong><span>kept</span></div><div><strong>{examples.length}</strong><span>gold examples</span></div></div>
+        <div className="add-content">
+          <label className="focus-source-title">Session name<input value={sourceTitle} onChange={(event) => { setSourceTitle(event.target.value); setSource((old) => ({ ...old, title: event.target.value })); }} placeholder="Name this source" /></label>
+          <label className="focus-paste">Paste notes{!sourceText && <span className="paste-empty-note"><EmptyIllustration kind="source" />Your source starts here</span>}<textarea value={sourceText} onChange={(event) => { setSourceText(event.target.value); setSource((old) => ({ ...old, title: sourceTitle, rawText: event.target.value })); }} placeholder="Paste or type your study notes here…" /></label>
+          <div className={`focus-drop ${draggingFiles ? "dragging" : ""}`} onDragEnter={(event) => { event.preventDefault(); setDraggingFiles(true); }} onDragOver={(event) => event.preventDefault()} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDraggingFiles(false); }} onDrop={(event) => { event.preventDefault(); setDraggingFiles(false); addFiles(event.dataTransfer.files); }} onPaste={(event) => { const images = Array.from(event.clipboardData.files).filter((file) => file.type.startsWith("image/")); if (images.length) { event.preventDefault(); addFiles(images); } }} tabIndex={0} role="group" aria-label="Drop or paste files to extract">
+            <input ref={fileRef} hidden type="file" multiple accept=".txt,.md,.docx,.pdf,.pptx,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif" onChange={(event) => { if (event.target.files) addFiles(event.target.files); event.target.value = ""; }} />
+            <div className="drop-copy"><Upload size={19} /><strong>Drop files here, paste an image, or browse</strong><small>Text, Word, PDF, PowerPoint, and images · up to 25 MB each</small></div>
+            <Button type="button" variant="secondary" onClick={() => fileRef.current?.click()} disabled={extracting}>Browse files</Button>
+          </div>
+          {uploadQueue.length > 0 && <div className="focus-queue" aria-label="File extraction queue">{uploadQueue.map((item, index) => {
+            const extension = item.file.name.split(".").pop()?.toLowerCase();
+            const ImageIcon = extension && ["jpg", "jpeg", "png", "webp", "gif", "heic", "heif"].includes(extension) ? FileImage : FileText;
+            return <article className={`upload-item ${item.status}`} key={item.id}><ImageIcon size={16} /><div className="upload-item-main"><div className="upload-item-title"><strong title={item.file.name}>{item.file.name}</strong><span>{item.status}</span></div><small>{formatBytes(item.file.size)} → {item.optimizedSize === undefined ? "—" : formatBytes(item.optimizedSize)}</small>{item.status === "optimizing" || item.status === "extracting" ? <progress max={100} value={item.progress} /> : null}{item.prepared?.pdfSummary && <small>{item.prepared.pdfSummary.textPages} text pages, {item.prepared.pdfSummary.scannedPages} scanned pages</small>}{item.error && <small className="upload-error">{item.error}</small>}{extension === "pdf" && <label className="upload-option">Pages <input aria-label={`Page range for ${item.file.name}`} placeholder="All (max 60)" value={item.pageRange} disabled={extracting} onChange={(event) => setUploadQueue((current) => current.map((entry) => entry.id === item.id ? { ...entry, pageRange: event.target.value, prepared: undefined, forceReextract: true, status: "queued" } : entry))} /></label>}{extension === "pptx" && <><label className="upload-option"><input type="checkbox" checked={item.includeSlideImages} disabled={extracting} onChange={(event) => setUploadQueue((current) => current.map((entry) => entry.id === item.id ? { ...entry, includeSlideImages: event.target.checked, prepared: undefined, forceReextract: true, status: "queued" } : entry))} /> Include slide images</label><small className="slide-hint">Slides that are mostly diagrams extract better if you export them to PDF first.</small></>}{item.status === "done" && <button className="reextract-button" disabled={extracting} onClick={() => setUploadQueue((current) => current.map((entry) => entry.id === item.id ? { ...entry, status: "queued", forceReextract: true, prepared: undefined } : entry))}>Re-extract</button>}</div><div className="upload-item-controls"><button title="Move up" aria-label={`Move ${item.file.name} up`} disabled={index === 0 || extracting} onClick={() => moveUpload(index, -1)}><ArrowUp size={15} /></button><button title="Move down" aria-label={`Move ${item.file.name} down`} disabled={index === uploadQueue.length - 1 || extracting} onClick={() => moveUpload(index, 1)}><ArrowDown size={15} /></button><button title="Remove file" aria-label={`Remove ${item.file.name}`} disabled={extracting} onClick={() => setUploadQueue((current) => current.filter((entry) => entry.id !== item.id))}><X size={15} /></button></div></article>;
+          })}{extractionEstimate && <p className="extract-estimate">{extractionEstimate}</p>}<div className="extract-controls"><span>{aiExtractionCount} AI-extracted pages/images this session</span><Button type="button" variant="secondary" onClick={() => void extractUploads()} disabled={extracting || !hasPendingUploads}>{extracting ? <LoaderCircle size={15} /> : <FileImage size={15} />}{extracting ? "Extracting" : "Prepare & extract"}</Button></div></div>}
+        </div>
+      </section>;
+    } else if (workspaceStep === "check") {
+      panel = <section className="focus-panel check-panel">
+        <header className="focus-heading"><button className="focus-options-trigger" type="button" onClick={() => setShowOptions(true)}><Settings2 size={15} /> Options</button><p className="eyebrow">STEP 02 · SOURCE CHECK</p><h1>Make the source yours.</h1><p>Review the extracted text. Fix uncertain words before we build cards.</p></header>
+        {privacyNote}
+        {sourceWordCount > 1500 && <div className="banner warning"><AlertTriangle size={17} /><span>{sourceWordCount.toLocaleString()} words · split into {chunks.length} heading-based chunks.</span><label><input type="checkbox" checked={chunking} onChange={(event) => setChunking(event.target.checked)} /> Auto-chunk</label></div>}
+        <div className="check-meta"><span>{sourceWordCount.toLocaleString()} words</span><span>Uncertain text is highlighted for review</span></div>
+        <div className="check-editor"><div ref={overlayRef} className="source-underlay" aria-hidden>{markedSource(sourceText, selected?.sourceQuote ?? "")}</div><textarea ref={sourceRef} className="source-input" value={sourceText} onChange={(event) => { setSourceText(event.target.value); setSource((old) => ({ ...old, title: sourceTitle, rawText: event.target.value })); }} onScroll={(event) => { if (overlayRef.current) overlayRef.current.scrollTop = event.currentTarget.scrollTop; }} aria-label="Review and edit extracted source text" spellCheck={false} /></div>
+        {message && <div className="focus-message" role={generationFailed ? "alert" : "status"}>{message}<button aria-label="Dismiss message" onClick={() => setMessage("")}><X size={15} /></button></div>}
+        {busy && <div className="generating-state" role="status"><p className="eyebrow">BUILDING SOURCE-BACKED CARDS</p><h2>Turning your notes into prompts…</h2><div className="generating-blanks" aria-hidden><i /><i /><i /></div><p>We’re keeping every card anchored to the text you reviewed.</p></div>}
+      </section>;
+    } else if (workspaceStep === "review" && cards.length > 0 && draftCount === 0) {
+      panel = <section className="focus-panel finish-panel"><EmptyIllustration kind="reviewed" /><p className="eyebrow">SESSION COMPLETE</p><h1>All reviewed.</h1><p>{acceptedCount} accepted · {cards.filter((card) => card.status === "rejected").length} set aside</p><p className="finish-note">Every card you kept is ready for your study deck.</p></section>;
+    } else if (workspaceStep === "review") {
+      panel = <section className="focus-panel review-panel">
+        <header className="review-heading"><div><p className="eyebrow">STEP 03 · CARD REVIEW</p><h1>One card at a time.</h1><p>Keep what helps. Set aside what doesn’t.</p></div><div className="review-tools"><button className="btn btn-secondary" type="button" onClick={() => setShowAllCards(true)}><Library size={16} /> All cards</button><button className="btn btn-secondary" type="button" onClick={() => setShowSourceQuote(true)}><BookOpen size={16} /> Show source</button></div></header>
+        {selected ? <div className="review-stage">
+          <div className="review-progress"><span>{Math.max(1, currentIndex + 1)} <i>of</i> {cards.length}</span><span>{draftCount} to review</span><div className="progress-track"><i style={{ width: `${Math.min(100, ((currentIndex + 1) / Math.max(1, cards.length)) * 100)}%` }} /></div></div>
+          <article className="index-card">
+            <span className="cloze-tag">c{currentClozeIndex}</span>
+            <div className="card-stamps"><span className={`paper-chip ${selected.paper.toLowerCase()}`}>{selected.paper}</span><span className="discipline-chip">{selected.discipline}</span>{selected.needsVerification && <span className="verify-stamp">VERIFY</span>}</div>
+            <div className="cloze-switcher" aria-label="Choose cloze number">{clozeIndexes.map((index) => <button key={index} type="button" aria-pressed={currentClozeIndex === index} onClick={() => { setClozeIndex(index); setShowCardBack(false); }}>c{index}</button>)}</div>
+            {reviewEditing ? <div className="review-edit-fields"><label>Card text<textarea ref={cardRef} value={selected.text} onChange={(event) => updateCard({ text: event.target.value })} /></label><label>Back extra<textarea value={selected.extra} onChange={(event) => updateCard({ extra: event.target.value })} /></label><div><label>Paper<select value={selected.paper} onChange={(event) => updateCard({ paper: event.target.value as Card["paper"] })}><option>P1</option><option>P2</option></select></label><label>Discipline<select value={selected.discipline} onChange={(event) => updateCard({ discipline: event.target.value as Card["discipline"] })}>{["Medicine", "Surgery", "OG", "Paeds", "CommunityHealth", "BasicScience"].map((item) => <option key={item}>{item}</option>)}</select></label></div><button type="button" className="btn btn-secondary" onClick={() => setReviewEditing(false)}>Done editing</button></div> : <div className="index-card-body"><div className="face-toggle"><button type="button" aria-pressed={!showCardBack} onClick={() => setShowCardBack(false)}>Front</button><button type="button" aria-pressed={showCardBack} onClick={() => setShowCardBack(true)}>Back</button></div><div key={showCardBack ? "back" : "front"} className="card-copy-large">{showCardBack ? <>{renderClozePreview(selected.text, "back", currentClozeIndex)}{selected.extra && <p className="back-extra">{selected.extra}</p>}</> : renderClozePreview(selected.text, "front", currentClozeIndex)}</div><div className="card-lint">{selected.lintFlags.length ? selected.lintFlags.map((flag) => <span key={flag} className="lint-chip"><AlertTriangle size={13} />{flag}</span>) : <span className="lint-clear"><Check size={13} /> Lint clear</span>}</div></div>}
+          </article>
+          <div className="review-actions"><button type="button" className="btn btn-danger" onClick={() => setStatus("rejected")}><X size={16} /> Reject</button><button type="button" className="btn btn-secondary edit-card-action" onClick={() => { setReviewEditing(true); setTimeout(() => cardRef.current?.focus(), 0); }}><Settings2 size={16} /> Edit</button><button type="button" className="btn btn-accept" onClick={() => setStatus("accepted")}><Check size={16} /> Accept</button></div>
+        </div> : <div className="empty-state"><EmptyIllustration kind="cards" /><h2>No cards to review yet.</h2><p>Check your source and generate a set to begin.</p></div>}
+        {showSourceQuote && <div className="drawer-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowSourceQuote(false); }}><section className="source-drawer" role="dialog" aria-modal="true" aria-labelledby="source-drawer-title"><header><div><p className="eyebrow">SOURCE PASSAGE</p><h2 id="source-drawer-title">Where this card came from</h2></div><button className="icon-button" aria-label="Close source passage" onClick={() => setShowSourceQuote(false)}><X size={19} /></button></header><blockquote>{selected?.sourceQuote}</blockquote><div className="source-context">{selected?.sourceQuote && sourceText.includes(selected.sourceQuote) ? <>{sourceText.slice(Math.max(0, sourceText.indexOf(selected.sourceQuote) - 180), sourceText.indexOf(selected.sourceQuote))}<mark>{selected.sourceQuote}</mark>{sourceText.slice(sourceText.indexOf(selected.sourceQuote) + selected.sourceQuote.length, sourceText.indexOf(selected.sourceQuote) + selected.sourceQuote.length + 180)}</> : "The source passage is not present in the current text."}</div></section></div>}
+        {showAllCards && <div className="drawer-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowAllCards(false); }}><section className="cards-drawer" role="dialog" aria-modal="true" aria-labelledby="all-cards-title"><header><div><p className="eyebrow">SESSION DECK</p><h2 id="all-cards-title">All cards · {cards.length}</h2></div><button className="icon-button" aria-label="Close all cards" onClick={() => setShowAllCards(false)}><X size={19} /></button></header><div>{cards.map((card, index) => <button type="button" key={card.id} className={`drawer-card ${card.id === selected?.id ? "selected" : ""}`} onClick={() => { setSelectedId(card.id); setFilter("all"); setShowAllCards(false); }}><span className="card-number">{String(index + 1).padStart(2, "0")}</span><span>{previewClozes(card.text, "front")}</span><span className={`status-chip ${card.status}`}>{card.status}</span></button>)}</div></section></div>}
+      </section>;
+    } else {
+      panel = <section className="focus-panel export-panel"><header className="focus-heading"><p className="eyebrow">STEP 04 · TAKE IT WITH YOU</p><h1>Your study deck, ready.</h1><p>Only accepted cards are included. Drafts and rejected cards stay here.</p></header><div className="export-summary"><div><strong>{acceptedCount}</strong><span>accepted</span></div><div><strong>{cards.filter((card) => card.status === "rejected").length}</strong><span>set aside</span></div><div><strong>{cards.filter((card) => card.needsVerification).length}</strong><span>verify</span></div><div><strong>{draftCount}</strong><span>still in draft</span></div></div><div className="focus-export-layout"><div className="focus-export-options"><label className="focus-source-title">Deck name<input value={deck} onChange={(event) => setDeck(event.target.value)} /></label><div className="focus-export-list"><header><strong>Accepted cards</strong><button className="link-button" type="button" onClick={() => setExportIds(accepted.map((card) => card.id))}>Select all</button></header>{accepted.map((card, index) => <label key={card.id} className="focus-export-row"><input type="checkbox" checked={exportIds.includes(card.id)} onChange={(event) => setExportIds((list) => event.target.checked ? [...list, card.id] : list.filter((id) => id !== card.id))} /><span><strong>{index + 1}. {previewClozes(card.text, "front")}</strong><small>{card.paper} · {card.discipline}</small></span></label>)}{!accepted.length && <p className="empty">Accept some cards to prepare an export.</p>}</div></div><pre className="focus-export-preview">{exportAnki(pickedExport, deck)}</pre></div></section>;
+    }
+
+    const titles: Record<WorkspaceStep, string> = { add: "Add", check: "Check", review: "Review", export: "Export" };
+    return <section className={`focus-workspace focus-${workspaceStep}`} aria-label={`${titles[workspaceStep]} step`}>
+      {stepper}
+      <AnimatePresence mode="wait" initial={false}><motion.div key={`${workspaceStep}-${busy}`} className="focus-screen" initial={{ opacity: 0, x: reduceMotion || systemReducedMotion ? 0 : 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: reduceMotion || systemReducedMotion ? 0 : -8 }} transition={{ duration: transitionDuration }}>{panel}</motion.div></AnimatePresence>
+      <footer className="focus-actions">{workspaceStep !== "add" && <Button type="button" variant="secondary" onClick={() => navigateStep(steps[Math.max(0, steps.indexOf(workspaceStep) - 1)])}><ChevronLeft size={17} /> Back</Button>}<span className="focus-action-spacer" />{workspaceStep === "add" && <Button type="button" onClick={() => navigateStep("check")} disabled={!canCheck}>Next <ChevronRight size={17} /></Button>}{workspaceStep === "check" && <Button type="button" onClick={() => void generate()} disabled={!canCheck}>{busy ? <><LoaderCircle size={16} /> Generating</> : <>{generationFailed ? <AlertTriangle size={16} /> : <Sparkles size={16} />}{generationFailed ? "Retry" : "Generate cards"}</>}</Button>}{workspaceStep === "review" && draftCount === 0 && cards.length > 0 && <Button type="button" onClick={() => navigateStep("export")}>Prepare export <ChevronRight size={17} /></Button>}{workspaceStep === "export" && <Button type="button" onClick={download} disabled={!pickedExport.length}><ArrowDownToLine size={17} /> Download Anki .txt</Button>}</footer>
+      {showOptions && <div className="drawer-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowOptions(false); }}><section className="source-drawer options-drawer" role="dialog" aria-modal="true" aria-labelledby="options-title"><header><div><p className="eyebrow">SESSION PREFERENCES</p><h2 id="options-title">Options</h2></div><button className="icon-button" aria-label="Close options" onClick={() => setShowOptions(false)}><X size={19} /></button></header><div className="options-fields"><label>Generation provider<select value={provider} onChange={(event) => { const next = event.target.value as LlmProviderId; setProvider(next); setModel(DEFAULT_LLM_MODELS[next]); }}><option value="gemini">Gemini</option><option value="anthropic">Anthropic</option></select></label><label>Generation model<select value={model} onChange={(event) => setModel(event.target.value as LlmModelId)}>{LLM_MODELS.filter((candidate) => candidate.provider === provider).map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.label}</option>)}</select></label><label>Deck name<input value={deck} onChange={(event) => setDeck(event.target.value)} /></label><p>Tip: split long notes by heading. Every generated card is checked against the source before it reaches your review.</p></div></section></div>}
+    </section>;
+  }
+
   function workspace() {
+    if (workspaceLayout === "focus") return focusWorkspace();
     return <section className="workspace">
       <header className="workspace-head"><div><div className="eyebrow">MDCG STAGE 1 · THEORY</div><h1>Study workspace</h1></div><div className="head-actions"><span className="stat"><i className="dot" />{cards.filter((card) => card.status === "draft").length} to review</span><span className="stat"><i className="dot green" />{accepted.length} accepted</span><Button type="button" onClick={() => void generate()} disabled={busy || extracting || hasPendingUploads}>{busy ? <LoaderCircle size={15} /> : <Sparkles size={15} />}{busy ? "Working" : "Generate cards"}</Button></div></header>
       {privacyBanner && <div className="banner"><ShieldCheck size={16} /><span><strong>Photos and slides can contain patient identifiers.</strong> Remove or crop them first; image metadata is stripped, and extracted text is scrubbed for review.</span><button onClick={() => setPrivacyBanner(false)} aria-label="Dismiss privacy banner"><X size={14} /></button></div>}
@@ -653,7 +815,9 @@ export default function ClozeForge() {
     if (screen === "examples") return <section className="content"><header className="page-head"><div><div className="eyebrow">FEW-SHOT LIBRARY</div><h1>Gold examples</h1><p>Corrected cards influence future generations. Relevant examples are injected first.</p></div><span className="badge">{examples.length} examples</span></header><div className="tool-row"><label className="search"><Search size={15} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search snippets, cards, and notes" /></label><button className="btn btn-primary" onClick={() => { const item = { id: crypto.randomUUID(), inputSnippet: "", cardText: "", cardExtra: "", note: "", createdAt: new Date().toISOString() }; setExamples((list) => [item, ...list]); setEditGold(item.id); }}><Plus size={15} /> Add example</button></div><div className="list-panel">{examples.filter((item) => `${item.inputSnippet} ${item.cardText} ${item.note}`.toLowerCase().includes(search.toLowerCase())).map((item) => <article className="gold-item" key={item.id}><GraduationCap size={17} color="var(--green)" />{editGold === item.id ? <div className="edit-gold"><label>Input snippet<textarea value={item.inputSnippet} onChange={(event) => updateGold(item.id, { inputSnippet: event.target.value })} /></label><label>Card text<textarea value={item.cardText} onChange={(event) => updateGold(item.id, { cardText: event.target.value })} /></label><label>Extra<textarea value={item.cardExtra} onChange={(event) => updateGold(item.id, { cardExtra: event.target.value })} /></label><label>Note<input value={item.note} onChange={(event) => updateGold(item.id, { note: event.target.value })} /></label><button className="btn btn-primary" onClick={() => void saveGoldEdit(item)}><Check size={14} /> Save changes</button></div> : <><div className="gold-body"><span className="gold-note">{item.note || "No note"}</span><p className="gold-source">{item.inputSnippet}</p><p className="gold-card">{item.cardText}</p><p>{item.cardExtra}</p></div><div className="gold-actions"><button className="icon-button" title="Edit" onClick={() => setEditGold(item.id)}><Settings2 size={14} /></button><button className="icon-button" title="Delete" onClick={() => void deleteExample(item.id)}><Trash2 size={14} /></button></div></>}</article>)}{examples.length === 0 && <div className="empty">Save a corrected review card to create the first example.</div>}</div></section>;
     if (screen === "rules") return <section className="content"><header className="page-head"><div><div className="eyebrow">GENERATION CONFIGURATION</div><h1>Generation rules</h1><p>Active instructions are included in every server-side generation prompt.</p></div><span className="badge">● Active</span></header><div className="panel"><header className="panel-head"><strong>{activeRules?.name ?? "MDCG Stage 1 defaults"}</strong><span>Markdown</span></header><textarea className="rules-editor" value={rules} onChange={(event) => setRules(event.target.value)} /><footer className="panel-foot"><span>{rules.split("\n").filter(Boolean).length} rules · {rules.length.toLocaleString()} characters</span><div><button className="btn btn-secondary" onClick={() => void saveRules(true)}>Reset defaults</button><button className="btn btn-primary" onClick={() => void saveRules()}>Save rules</button></div></footer></div></section>;
     if (screen === "export") return <section className="content"><header className="page-head"><div><div className="eyebrow">ANKI IMPORT</div><h1>Export accepted cards</h1><p>Only accepted cards are included. Drafts and rejected cards remain in your workspace.</p></div><span className="badge">{accepted.length} accepted</span></header><div className="export-grid"><div className="export-options"><label className="form-label">Deck name<input value={deck} onChange={(event) => setDeck(event.target.value)} /></label><div className="export-select"><header><strong>Cards to include</strong><button className="link-button" onClick={() => setExportIds(accepted.map((card) => card.id))}>Select all</button></header>{accepted.map((card) => <div className="export-card" key={card.id}><input type="checkbox" checked={exportIds.includes(card.id)} onChange={(event) => setExportIds((list) => event.target.checked ? [...list, card.id] : list.filter((id) => id !== card.id))} /><label><span>{previewClozes(card.text, "front")}</span><small>{card.paper} · {card.discipline}</small></label></div>)}{!accepted.length && <div className="empty">Accept reviewed cards to prepare an export.</div>}</div><button className="btn btn-primary" disabled={!pickedExport.length} onClick={download}><ArrowDownToLine size={15} /> Download Anki .txt</button></div><div className="panel export-preview"><header className="panel-head"><strong>Import preview</strong><span>{pickedExport.length} notes · tab-separated</span></header><pre>{exportAnki(pickedExport, deck)}</pre><div className="hint-row"><span><Check size={12} /> Cloze note type</span><span><Check size={12} /> Tags in column 3</span><span><Check size={12} /> Extra as HTML</span></div></div></div></section>;
-    if (screen === "settings") return <section className="content"><header className="page-head"><div><div className="eyebrow">PREFERENCES</div><h1>Settings</h1><p>Preferences live in this browser. Study content stays on this machine by default.</p></div></header><div className="settings-list"><div className="setting-row"><span className="setting-icon"><Activity size={16} /></span><div className="setting-copy"><strong>Generation provider</strong><small>Choose Gemini or Anthropic for card generation.</small></div><select value={provider} onChange={(event) => { const nextProvider = event.target.value as LlmProviderId; setProvider(nextProvider); setModel(DEFAULT_LLM_MODELS[nextProvider]); }}><option value="gemini">Gemini</option><option value="anthropic">Anthropic</option></select></div><div className="setting-row"><span className="setting-icon"><FlaskConical size={16} /></span><div className="setting-copy"><strong>Generation model</strong><small>API keys remain server-side.</small></div><select value={model} onChange={(event) => setModel(event.target.value as LlmModelId)}>{LLM_MODELS.filter((candidate) => candidate.provider === provider).map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.label}</option>)}</select></div><div className="setting-row"><span className="setting-icon"><ArrowDownToLine size={16} /></span><div className="setting-copy"><strong>Default deck name</strong><small>Used in Anki export headers.</small></div><input type="text" value={deck} onChange={(event) => setDeck(event.target.value)} /></div><div className="setting-row"><span className="setting-icon"><ShieldCheck size={16} /></span><div className="setting-copy"><strong>Privacy reminder</strong><small>Show the patient identifier warning in the workspace.</small></div><label className="switch"><input type="checkbox" checked={privacyBanner} onChange={(event) => setPrivacyBanner(event.target.checked)} /><i /></label></div><div className="setting-row"><span className="setting-icon"><Activity size={16} /></span><div className="setting-copy"><strong>Reduce animations</strong><small>Disable non-essential movement.</small></div><label className="switch"><input type="checkbox" checked={reduceMotion} onChange={(event) => setReduceMotion(event.target.checked)} /><i /></label></div><div className="setting-row"><span className="setting-icon">{dark ? <Sun size={16} /> : <Moon size={16} />}</span><div className="setting-copy"><strong>Appearance</strong><small>Switch between light and dark workspace themes.</small></div><label className="switch"><input type="checkbox" checked={dark} onChange={(event) => setDark(event.target.checked)} /><i /></label></div><div className="local-note"><ShieldCheck size={15} /> <strong>Local-first storage.</strong> No analytics or third-party tracking.</div></div></section>;
+    if (screen === "settings") return <section className="content"><header className="page-head"><div><div className="eyebrow">PREFERENCES</div><h1>Settings</h1><p>Preferences live in this browser. Study content stays on this machine by default.</p></div></header><div className="settings-list">
+      <div className="setting-row"><span className="setting-icon"><FileText size={16} /></span><div className="setting-copy"><strong>Layout</strong><small>Focus keeps each workspace step in one screen. Classic shows the three-pane workspace.</small></div><select aria-label="Workspace layout" value={workspaceLayout} onChange={(event) => { const next = event.target.value as WorkspaceLayout; setWorkspaceLayout(next); localStorage.setItem("clozeforge-layout", next); }}><option value="focus">Focus (default)</option><option value="classic">Classic</option></select></div>
+      <div className="setting-row"><span className="setting-icon"><Activity size={16} /></span><div className="setting-copy"><strong>Generation provider</strong><small>Choose Gemini or Anthropic for card generation.</small></div><select value={provider} onChange={(event) => { const nextProvider = event.target.value as LlmProviderId; setProvider(nextProvider); setModel(DEFAULT_LLM_MODELS[nextProvider]); }}><option value="gemini">Gemini</option><option value="anthropic">Anthropic</option></select></div><div className="setting-row"><span className="setting-icon"><FlaskConical size={16} /></span><div className="setting-copy"><strong>Generation model</strong><small>API keys remain server-side.</small></div><select value={model} onChange={(event) => setModel(event.target.value as LlmModelId)}>{LLM_MODELS.filter((candidate) => candidate.provider === provider).map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.label}</option>)}</select></div><div className="setting-row"><span className="setting-icon"><ArrowDownToLine size={16} /></span><div className="setting-copy"><strong>Default deck name</strong><small>Used in Anki export headers.</small></div><input type="text" value={deck} onChange={(event) => setDeck(event.target.value)} /></div><div className="setting-row"><span className="setting-icon"><ShieldCheck size={16} /></span><div className="setting-copy"><strong>Privacy reminder</strong><small>Show the patient identifier warning in the workspace.</small></div><label className="switch"><input type="checkbox" checked={privacyBanner} onChange={(event) => setPrivacyBanner(event.target.checked)} /><i /></label></div><div className="setting-row"><span className="setting-icon"><Activity size={16} /></span><div className="setting-copy"><strong>Reduce animations</strong><small>Disable non-essential movement.</small></div><label className="switch"><input type="checkbox" checked={reduceMotion} onChange={(event) => setReduceMotion(event.target.checked)} /><i /></label></div><div className="setting-row"><span className="setting-icon">{dark ? <Sun size={16} /> : <Moon size={16} />}</span><div className="setting-copy"><strong>Appearance</strong><small>Switch between light and dark workspace themes.</small></div><label className="switch"><input type="checkbox" checked={dark} onChange={(event) => setDark(event.target.checked)} /><i /></label></div><div className="local-note"><ShieldCheck size={15} /> <strong>Local-first storage.</strong> No analytics or third-party tracking.</div></div></section>;
     return <section className="content"><header className="page-head"><div><div className="eyebrow">GENERATION TRANSPARENCY</div><h1>Prompt inspector</h1><p>Inspect the exact system prompt and few-shot examples from the latest generation.</p></div><span className="badge">Server prompt</span></header>{!prompt ? <div className="empty">Generate cards to inspect the exact prompt and injected examples.</div> : <div className="prompt-grid"><div className="panel"><header className="panel-head"><strong>Exact system prompt</strong><span>{prompt.length.toLocaleString()} chars</span></header><pre className="prompt-text">{prompt}</pre></div><div className="panel"><header className="panel-head"><strong>Injected examples</strong><span>{injected.length}</span></header>{injected.map((item, index) => <article className="example-injected" key={item.id}><small>EXAMPLE {index + 1}</small><p>{item.inputSnippet}</p><blockquote>{item.cardText}</blockquote></article>)}</div></div>}</section>;
   }
 

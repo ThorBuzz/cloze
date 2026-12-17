@@ -16,6 +16,9 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource-variable/fraunces": "^5.3.2",
+    "@fontsource/jetbrains-mono": "^5.3.1",
     "firebase": "^13.5.1",
     "heic2any": "^0.0.4",
     "jose": "^6.3.1",
