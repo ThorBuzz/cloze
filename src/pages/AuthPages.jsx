@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { gsap } from "gsap";
-import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, Mail, Sparkles } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Mail } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { Button, ErrorMessage, Field } from "@/components/ui";
 
-function AuthFrame({ eyebrow, title, description, children, footer }) {
+function AuthFrame({ title, description, children, footer }) {
   const layoutRef = useRef(null);
 
   useEffect(() => {
@@ -31,12 +31,9 @@ function AuthFrame({ eyebrow, title, description, children, footer }) {
             <Link className="brand" to="/">
               <span className="brand-mark">C</span><span>ClozeForge</span>
             </Link>
-            <span className="auth-promise">Built for focused study</span>
           </div>
           <section className="auth-card">
             <div className="auth-heading">
-              <span className="auth-icon"><Sparkles size={18} aria-hidden="true" /></span>
-              <p className="eyebrow">{eyebrow}</p>
               <h1>{title}</h1>
               <p>{description}</p>
             </div>
@@ -46,30 +43,13 @@ function AuthFrame({ eyebrow, title, description, children, footer }) {
           <p className="auth-privacy">Your learning materials stay in your account.</p>
         </div>
         <aside className="auth-showcase" aria-label="ClozeForge study preview">
-          <div className="auth-showcase-top">
-            <span className="auth-showcase-label"><span className="auth-status-dot" /> SOURCE-LED STUDY</span>
-            <span className="auth-showcase-index">01 <span>/ 04</span></span>
-          </div>
           <div className="auth-showcase-copy">
-            <p className="auth-showcase-eyebrow">MADE FOR ACTIVE RECALL</p>
-            <h2>Make your notes{" "}<br />work harder.</h2>
+            <h2>One clear prompt,<br />close to its source.</h2>
             <p>Turn trusted material into focused cloze cards, then make every review count.</p>
           </div>
           <div className="auth-study-card">
-            <div className="auth-study-card-top">
-              <span className="auth-study-tag">STUDY SAMPLE</span>
-              <span className="auth-study-count">08 <span>/ 24</span></span>
-            </div>
             <p className="auth-study-prompt">A strong cloze card tests</p>
             <p className="auth-study-answer"><mark>one clear idea at a time</mark>.</p>
-            <div className="auth-study-card-bottom">
-              <span className="auth-study-status"><Check size={14} aria-hidden="true" /> Ready to review</span>
-              <span className="auth-study-progress" aria-hidden="true"><i /></span>
-            </div>
-          </div>
-          <div className="auth-showcase-bottom">
-            <span>Built for MDCG Stage 1</span>
-            <span><BookOpen size={15} aria-hidden="true" /> Source-backed cards</span>
           </div>
         </aside>
       </div>
@@ -107,10 +87,9 @@ export function SignInPage() {
 
   return (
     <AuthFrame
-      eyebrow="Welcome back"
       title="Sign in to your workspace"
       description="Sign-in lasts for this browser tab. Close it and you’ll need to sign in again next time."
-      footer={<>New to ClozeForge? <Link to="/sign-up">Create an account <ArrowRight size={14} /></Link></>}
+      footer={<>New to ClozeForge? <Link to="/sign-up">Create an account</Link></>}
     >
       <ErrorMessage>{error}</ErrorMessage>
       <Button className="google-button" variant="secondary" onClick={signInWithGoogle} loading={busy} type="button">
@@ -121,7 +100,7 @@ export function SignInPage() {
         <Field label="Email address" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
         <Field label="Password" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} />
         <div className="form-meta"><Link to="/forgot-password">Forgot password?</Link></div>
-        <Button type="submit" className="full-width" loading={busy}>Sign in <ArrowRight size={16} /></Button>
+        <Button type="submit" className="full-width" loading={busy}>Sign in</Button>
       </form>
     </AuthFrame>
   );
@@ -147,17 +126,16 @@ export function SignUpPage() {
 
   return (
     <AuthFrame
-      eyebrow="Get started"
       title="A calmer way to study"
       description="Create an account to save your cards, decks, and AI preferences."
-      footer={<>Already have an account? <Link to="/sign-in">Sign in <ArrowRight size={14} /></Link></>}
+      footer={<>Already have an account? <Link to="/sign-in">Sign in</Link></>}
     >
       <ErrorMessage>{error}</ErrorMessage>
       <form className="auth-form" onSubmit={submit}>
         <Field label="Your name" autoComplete="name" required value={name} onChange={(event) => setName(event.target.value)} />
         <Field label="Email address" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
         <Field label="Password" type="password" autoComplete="new-password" minLength={6} required hint="Use at least 6 characters." value={password} onChange={(event) => setPassword(event.target.value)} />
-        <Button type="submit" className="full-width" loading={busy}>Create account <ArrowRight size={16} /></Button>
+        <Button type="submit" className="full-width" loading={busy}>Create account</Button>
       </form>
     </AuthFrame>
   );
@@ -181,7 +159,6 @@ export function ForgotPasswordPage() {
 
   return (
     <AuthFrame
-      eyebrow="Account recovery"
       title={sent ? "Check your inbox" : "Reset your password"}
       description={sent ? "If an account exists for this address, Firebase has sent a password reset link." : "Enter the email address linked to your ClozeForge account."}
       footer={<Link to="/sign-in"><ArrowLeft size={14} /> Back to sign in</Link>}
@@ -216,10 +193,9 @@ export function VerifyEmailPage({ session }) {
 
   return (
     <AuthFrame
-      eyebrow="One last step"
       title="Verify your email"
       description={`We’ll use ${session?.user?.email || "your email"} for important account updates.`}
-      footer={<Link to="/home">Continue to your workspace <ArrowRight size={14} /></Link>}
+      footer={<Link to="/home">Continue to your workspace</Link>}
     >
       <ErrorMessage>{error}</ErrorMessage>
       {notice && <div className="success-panel"><CheckCircle2 size={20} /><span>{notice}</span></div>}

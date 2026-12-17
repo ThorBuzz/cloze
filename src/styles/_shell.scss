@@ -38,15 +38,6 @@
   font-weight: 650;
 }
 
-.sidebar-label {
-  margin: 44px 10px 12px;
-  color: #9aa49f;
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
-}
-
 .sidebar-nav { display: grid; gap: 4px; }
 
 .nav-link {
@@ -55,13 +46,13 @@
   align-items: center;
   gap: 12px;
   padding: 0 11px;
-  border-radius: 10px;
-  color: #62706b;
+  border-radius: 6px;
+  color: #52615a;
   font-size: 0.88rem;
   font-weight: 550;
   transition: background 130ms ease, color 130ms ease;
 
-  &:hover { background: #f5f8f6; color: $ink; }
+  &:hover { background: #f3f5f3; color: $ink; }
   &.is-active { background: $accent-soft; color: $accent-dark; font-weight: 650; }
 }
 
@@ -81,8 +72,8 @@
   flex: 0 0 auto;
   place-items: center;
   border-radius: 50%;
-  background: #e9eee9;
-  color: #465850;
+  background: #e9eeea;
+  color: #35473d;
   font-size: 0.82rem;
   font-weight: 700;
 }
@@ -102,16 +93,15 @@
   align-items: center;
   justify-content: space-between;
   padding: 0 clamp(24px, 4vw, 52px);
-  border-bottom: 1px solid rgba(228, 233, 230, 0.9);
-  background: rgba(245, 247, 245, 0.91);
-  backdrop-filter: blur(14px);
+  border-bottom: 1px solid $line;
+  background: $canvas;
 }
-.topbar-title { color: #56655f; font-size: 0.83rem; font-weight: 600; }
+.topbar-title { color: $ink; font-size: 0.83rem; font-weight: 650; }
 .topbar-create { display: inline-flex; align-items: center; gap: 7px; color: $accent; font-size: 0.82rem; font-weight: 650; }
 .topbar-create:hover { color: $accent-dark; }
 
 .main-content {
-  width: min(1110px, 100%);
+  width: min(1200px, 100%);
   margin: 0 auto;
   padding: 42px clamp(24px, 4vw, 52px) 68px;
 }
@@ -123,9 +113,9 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 24px;
-  margin: 0 0 28px;
+  margin: 0 0 32px;
 }
-.page-header > div:first-child { max-width: 700px; }
-.page-header h1 { margin-bottom: 9px; }
-.page-description { max-width: 630px; margin-bottom: 0; font-size: 0.96rem; }
+.page-header > div:first-child { max-width: 760px; }
+.page-header h1 { margin-bottom: 8px; }
+.page-description { max-width: 660px; margin-bottom: 0; color: $muted; font-size: 0.94rem; line-height: 1.55; }
 .page-header-actions { display: flex; flex: 0 0 auto; gap: 9px; }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, BookOpen, FolderPlus, MoreHorizontal, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, BookOpen, FolderPlus, Plus, Trash2 } from "lucide-react";
 import { api } from "@/components/api";
 import { Button, EmptyState, ErrorMessage, Field, LoadingState, PageHeader, Surface, TextAreaField } from "@/components/ui";
 
@@ -87,7 +87,6 @@ export function DecksPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Organize your work"
         title={activeTab === "sources" ? "Your sources" : activeTab === "cards" ? "All cards" : "Your decks"}
         description={activeTab === "sources"
           ? "Review the material and cards you have saved."
@@ -127,7 +126,7 @@ export function DecksPage() {
                   <strong>{source.title}</strong>
                   <small>{sourceCounts.get(source.id) ?? 0} cards · {deckNames.get(source.deckId || "inbox") || "Inbox"} · {formatDate(source.createdAt)}</small>
                 </div>
-                <Link to={`/review?sourceId=${encodeURIComponent(source.id)}`} className="source-manager-action">Review <ArrowRight size={14} /></Link>
+                <Link to={`/review?sourceId=${encodeURIComponent(source.id)}`} className="source-manager-action">Review</Link>
                 <button className="icon-button icon-button--danger" aria-label={`Delete ${source.title}`} onClick={() => void deleteSource(source)}><Trash2 size={15} /></button>
               </article>
             ))}
@@ -143,7 +142,7 @@ export function DecksPage() {
               <article className="all-cards-item" key={card.id}>
                 <div className="all-cards-copy"><p>{card.text}</p><small>{sourceNames.get(card.sourceId) || "Source unavailable"} · {deckNames.get(card.deckId || "inbox") || "Inbox"}</small></div>
                 <span className={`status-pill status-pill--${card.status}`}>{card.status === "draft" ? "Needs review" : card.status}</span>
-                <Link to={`/review?deckId=${encodeURIComponent(card.deckId || "inbox")}`} className="source-manager-action">Review <ArrowRight size={14} /></Link>
+                <Link to={`/review?deckId=${encodeURIComponent(card.deckId || "inbox")}`} className="source-manager-action">Review</Link>
               </article>
             ))}
           </div>
@@ -154,11 +153,11 @@ export function DecksPage() {
         <div className="decks-grid">
           {filteredDecks.map((deck) => (
             <Link to={`/decks/${deck.id}`} className="deck-card" key={deck.id}>
-              <span className={`deck-card-mark deck-dot--${deck.colour || "primary"}`}><BookOpen size={19} /></span>
+              <span className="deck-card-mark"><BookOpen size={19} /></span>
               <span className="deck-card-count">{counts.get(deck.id) ?? 0} cards</span>
               <h2>{deck.name}</h2>
               <p>{deck.description || (deck.isInbox ? "Cards waiting to be organized." : "A focused collection for your studies.")}</p>
-              <span className="deck-card-link">Open deck <ArrowRight size={15} /></span>
+              <span className="deck-card-link">Open deck</span>
             </Link>
           ))}
         </div>
@@ -268,7 +267,7 @@ export function DeckDetailPage() {
   return (
     <>
       <Link to="/decks" className="back-link"><ArrowLeft size={15} /> All decks</Link>
-      <PageHeader eyebrow={deck.isInbox ? "Unsorted cards" : "Deck"} title={deck.name} description={`${cards.length} ${cards.length === 1 ? "card" : "cards"} in this collection.`} />
+      <PageHeader title={deck.name} description={`${cards.length} ${cards.length === 1 ? "card" : "cards"} in this collection.`} />
       <ErrorMessage onRetry={load}>{error}</ErrorMessage>
       <div className="deck-detail-grid">
         <Surface>
@@ -282,7 +281,7 @@ export function DeckDetailPage() {
 
         {!deck.isInbox && (
           <Surface>
-            <div className="section-heading"><div><h2>Manage deck</h2><p>Merge this collection or remove it.</p></div><MoreHorizontal size={17} /></div>
+            <div className="section-heading"><div><h2>Manage deck</h2><p>Merge this collection or remove it.</p></div></div>
             <div className="form-stack">
               <label className="field">
                 <span className="field-label">Move cards into</span>
@@ -291,7 +290,7 @@ export function DeckDetailPage() {
                   {decks.filter((item) => item.id !== id).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                 </select>
               </label>
-              <Button variant="secondary" onClick={mergeDeck} disabled={!mergeIntoId || saving}>Merge cards <ArrowRight size={15} /></Button>
+              <Button variant="secondary" onClick={mergeDeck} disabled={!mergeIntoId || saving}>Merge cards</Button>
               <div className="danger-zone">
                 <strong>Delete deck</strong>
                 <p>Move its cards to Inbox, or remove the cards permanently.</p>
@@ -306,7 +305,7 @@ export function DeckDetailPage() {
       </div>
 
       <Surface className="deck-cards-panel">
-        <div className="section-heading"><div><h2>Cards</h2><p>Cards currently in this deck.</p></div><Link to={`/review?deckId=${encodeURIComponent(id)}`} className="subtle-link">Review all <ArrowRight size={14} /></Link></div>
+        <div className="section-heading"><div><h2>Cards</h2><p>Cards currently in this deck.</p></div><Link to={`/review?deckId=${encodeURIComponent(id)}`} className="subtle-link">Review all</Link></div>
         {cards.length ? (
           <div className="review-list">
             {cards.slice(0, 10).map((card) => (

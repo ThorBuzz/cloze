@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowDownToLine, CircleAlert, Save, Shield, SlidersHorizontal, Trash2 } from "lucide-react";
+import { ArrowDownToLine, CircleAlert, Save, Trash2 } from "lucide-react";
 import { api, downloadTextFile } from "@/components/api";
 import { authClient } from "@/lib/auth-client";
 import { exportAnki } from "@/lib/export";
@@ -95,12 +95,12 @@ export function SettingsPage() {
 
   return (
     <>
-      <PageHeader eyebrow="Make it yours" title="Settings" description="Choose the defaults that make card creation work for you." />
+      <PageHeader title="Settings" description="Choose defaults for creating and exporting cards." />
       <ErrorMessage onRetry={load}>{error}</ErrorMessage>
       {notice && <div className="notice notice--success" role="status">{notice}</div>}
       <form className="settings-layout" onSubmit={saveSettings}>
         <Surface>
-          <div className="section-heading"><span className="section-icon"><SlidersHorizontal size={17} /></span><div><h2>Generation defaults</h2><p>These preferences are used when you create a new set.</p></div></div>
+          <div className="section-heading"><div><h2>Generation defaults</h2><p>These preferences are used when you create a new set.</p></div></div>
           <div className="form-stack">
             <Field label="Default Anki deck name" value={settings.deckName} onChange={(event) => update("deckName", event.target.value)} maxLength={120} required />
             <label className="field">
@@ -125,7 +125,7 @@ export function SettingsPage() {
         </Surface>
 
         <Surface>
-          <div className="section-heading"><span className="section-icon"><Shield size={17} /></span><div><h2>Comfort and privacy</h2><p>Adjust motion and onboarding preferences.</p></div></div>
+          <div className="section-heading"><div><h2>Comfort and privacy</h2><p>Adjust motion and onboarding preferences.</p></div></div>
           <label className="check-option check-option--panel">
             <input type="checkbox" checked={settings.reduceAnimations} onChange={(event) => update("reduceAnimations", event.target.checked)} />
             <span><strong>Reduce animations</strong><small>Use fewer motion effects throughout the app.</small></span>
@@ -138,7 +138,7 @@ export function SettingsPage() {
         </Surface>
 
         <Surface>
-          <div className="section-heading"><span className="section-icon"><ArrowDownToLine size={17} /></span><div><h2>Export accepted cards</h2><p>Download a tab-separated file ready to import into Anki.</p></div></div>
+          <div className="section-heading"><div><h2>Export accepted cards</h2><p>Download a tab-separated file ready to import into Anki.</p></div></div>
           <div className="export-summary"><strong>{acceptedCards.length}</strong><span>accepted {acceptedCards.length === 1 ? "card" : "cards"} ready to export</span></div>
           <Button type="button" variant="secondary" onClick={exportCards} disabled={!acceptedCards.length || saving}><ArrowDownToLine size={16} /> Download Anki file</Button>
         </Surface>

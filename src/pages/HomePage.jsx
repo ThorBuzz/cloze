@@ -1,14 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  ArrowRight,
-  BookOpen,
-  CheckCircle2,
-  Clock3,
-  FileText,
-  Plus,
-  Sparkles,
-} from "lucide-react";
+import { FileText, Plus } from "lucide-react";
 import { api } from "@/components/api";
 import { Button, EmptyState, ErrorMessage, LoadingState, PageHeader, Surface } from "@/components/ui";
 
@@ -70,39 +62,37 @@ export function HomePage() {
   return (
     <>
       <PageHeader
-        eyebrow="Your study space"
-        title="Make every study session count."
-        description="Turn trusted notes into clear prompts, then review the cards that matter."
+        title="Your study workspace"
+        description="Start from trusted material, then review and organize the cards you keep."
         actions={<Button as={Link} to="/create"><Plus size={17} /> Create cards</Button>}
       />
       {error && <ErrorMessage onRetry={load}>{error}</ErrorMessage>}
       {loading ? <LoadingState /> : (
         <>
           <div className="welcome-strip">
-            <div className="welcome-icon"><Sparkles size={20} /></div>
             <div>
-              <strong>{settings?.onboardingComplete ? "Start with a source you trust." : "A focused study loop, in three steps."}</strong>
+              <strong>{settings?.onboardingComplete ? "Start with a source you trust." : "Add a source to get started."}</strong>
               <p>{settings?.onboardingComplete
-                ? "Paste a passage or upload lecture notes to create focused cloze cards."
-                : "Add trusted material, review each draft, then export only the cards you accept."}</p>
+                ? "Paste a passage or upload notes to create focused cloze cards."
+                : "Paste notes or upload a file. Review every draft before adding it to a deck."}</p>
             </div>
             {!settings?.onboardingComplete
               ? <Button variant="ghost" size="small" onClick={dismissGuide} loading={savingGuide}>Got it</Button>
-              : <Link to="/create" className="inline-link">Create a set <ArrowRight size={15} /></Link>}
+              : <Link to="/create" className="inline-link">Create a set</Link>}
           </div>
 
           <section className="stats-grid" aria-label="Workspace summary">
-            <Stat icon={FileText} label="Total cards" value={cards.length} />
-            <Stat icon={Clock3} label="Ready to review" value={draftCount} />
-            <Stat icon={CheckCircle2} label="Accepted" value={acceptedCount} />
-            <Stat icon={BookOpen} label="Decks" value={decks.length} />
+            <Stat label="Cards" value={cards.length} />
+            <Stat label="Need review" value={draftCount} />
+            <Stat label="Accepted" value={acceptedCount} />
+            <Stat label="Decks" value={decks.length} />
           </section>
 
           <div className="dashboard-grid">
             <Surface className="dashboard-panel">
               <div className="section-heading">
                 <div><h2>Your decks</h2><p>Keep related cards together.</p></div>
-                <Link to="/decks" className="subtle-link">All decks <ArrowRight size={14} /></Link>
+                <Link to="/decks" className="subtle-link">All decks</Link>
               </div>
               {decks.length === 0 ? (
                 <EmptyState title="No decks yet" detail="Your Inbox is ready for the first cards you create." />
@@ -110,7 +100,6 @@ export function HomePage() {
                 <div className="deck-list">
                   {decks.slice(0, 5).map((deck) => (
                     <Link to={`/decks/${deck.id}`} key={deck.id} className="deck-list-item">
-                      <span className={`deck-dot deck-dot--${deck.colour || "primary"}`} />
                       <span className="deck-list-name"><strong>{deck.name}</strong><small>{deck.description || (deck.isInbox ? "Your uncategorized cards" : "Study deck")}</small></span>
                       <span className="deck-count">{deckCounts.get(deck.id) ?? 0}</span>
                     </Link>
@@ -127,7 +116,7 @@ export function HomePage() {
                 <EmptyState
                   title="Your sources will appear here"
                   detail="Add notes or upload a document to get started."
-                  action={<Button as={Link} to="/create" variant="secondary" size="small">Add a source <ArrowRight size={14} /></Button>}
+                  action={<Button as={Link} to="/create" variant="secondary" size="small">Add a source</Button>}
                 />
               ) : (
                 <div className="source-list">
@@ -137,7 +126,7 @@ export function HomePage() {
                       <div className="source-list-item" key={source.id}>
                         <span className="source-icon"><FileText size={17} /></span>
                         <span className="source-list-name"><strong>{source.title}</strong><small>{count} {count === 1 ? "card" : "cards"} · {formatDate(source.createdAt)}</small></span>
-                        <Link to={`/review?sourceId=${encodeURIComponent(source.id)}`} className="icon-link" aria-label={`Review cards from ${source.title}`}><ArrowRight size={16} /></Link>
+                        <Link to={`/review?sourceId=${encodeURIComponent(source.id)}`} className="source-manager-action">Review</Link>
                       </div>
                     );
                   })}
@@ -151,14 +140,8 @@ export function HomePage() {
   );
 }
 
-function Stat({ icon: Icon, label, value }) {
-  return (
-    <Surface className="stat-card">
-      <span className="stat-icon"><Icon size={18} aria-hidden="true" /></span>
-      <span className="stat-label">{label}</span>
-      <strong className="stat-value">{value}</strong>
-    </Surface>
-  );
+function Stat({ label, value }) {
+  return <div className="stat-card"><strong className="stat-value">{value}</strong><span className="stat-label">{label}</span></div>;
 }
 
 function formatDate(value) {

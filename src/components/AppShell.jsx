@@ -1,20 +1,21 @@
-import { NavLink, Link, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { NavLink, Link, useLocation, useNavigate } from "react-router-dom";
+import { gsap } from "gsap";
 import {
   BookOpen,
   FileText,
   GraduationCap,
   House,
   LogOut,
+  Plus,
   Settings,
-  Sparkles,
 } from "lucide-react";
-import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { Button, ErrorMessage } from "./ui";
 
 const navigation = [
   { to: "/home", label: "Overview", icon: House },
-  { to: "/create", label: "Create cards", icon: Sparkles },
+  { to: "/create", label: "Create cards", icon: Plus },
   { to: "/review", label: "Review", icon: FileText },
   { to: "/decks", label: "Decks", icon: BookOpen },
   { to: "/train", label: "AI training", icon: GraduationCap },
@@ -24,6 +25,35 @@ const navigation = [
 export function AppShell({ session, title, children }) {
   const [error, setError] = useState("");
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const contentRef = useRef(null);
+
+  useEffect(() => {
+    if (
+      document.documentElement.classList.contains("reduce-motion")
+      || window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) return undefined;
+
+    const context = gsap.context(() => {
+      const header = contentRef.current?.querySelector(".page-header");
+      const lead = contentRef.current?.querySelector(
+        ".welcome-strip, .creation-steps, .review-progress, .filter-tabs, .dashboard-grid, .creation-panel, .decks-grid, .deck-detail-grid, .settings-layout, .training-layout",
+      );
+      const targets = [header, lead].filter(Boolean);
+      if (targets.length) {
+        gsap.from(targets, {
+          autoAlpha: 0,
+          y: 8,
+          duration: 0.35,
+          stagger: 0.06,
+          ease: "power2.out",
+          clearProps: "transform,opacity,visibility",
+        });
+      }
+    }, contentRef);
+
+    return () => context.revert();
+  }, [pathname]);
 
   async function handleSignOut() {
     setError("");
@@ -42,7 +72,6 @@ export function AppShell({ session, title, children }) {
           <span className="brand-mark">C</span>
           <span>ClozeForge</span>
         </Link>
-        <p className="sidebar-label">Workspace</p>
         <nav className="sidebar-nav" aria-label="Main navigation">
           {navigation.map(({ to, label, icon: Icon }) => (
             <NavLink
@@ -73,10 +102,10 @@ export function AppShell({ session, title, children }) {
         <header className="topbar">
           <div className="topbar-title">{title}</div>
           <Link to="/create" className="topbar-create">
-            <Sparkles size={16} aria-hidden="true" /> New cards
+            <Plus size={16} aria-hidden="true" /> New cards
           </Link>
         </header>
-        <main className="main-content">
+        <main className="main-content" ref={contentRef}>
           <ErrorMessage>{error}</ErrorMessage>
           {children}
         </main>

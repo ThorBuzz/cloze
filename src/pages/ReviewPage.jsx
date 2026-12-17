@@ -184,7 +184,6 @@ export function ReviewPage() {
   return (
     <>
       <PageHeader
-        eyebrow={sourceId ? "Source review" : "Quality check"}
         title="Review your cards"
         description="Make a quick pass for clarity, accuracy, and useful context."
         actions={<Button variant="secondary" onClick={exportAccepted} disabled={busy || !cards.some((card) => card.status === "accepted")}><ArrowDownToLine size={16} /> Export accepted</Button>}

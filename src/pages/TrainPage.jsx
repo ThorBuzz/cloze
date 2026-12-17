@@ -118,7 +118,7 @@ export function TrainPage() {
 
   return (
     <>
-      <PageHeader eyebrow="Shape better drafts" title="Train your AI" description="Give card generation clear rules and examples of the quality you expect." />
+      <PageHeader title="Train your AI" description="Set generation rules and save examples to guide each draft." />
       <div className="filter-tabs" role="tablist" aria-label="AI training sections">
         {tabs.map((tab) => (
           <button type="button" role="tab" aria-selected={activeTab === tab.id} className={`filter-tab${activeTab === tab.id ? " is-active" : ""}`} onClick={() => setParams({ tab: tab.id })} key={tab.id}>{tab.label}</button>

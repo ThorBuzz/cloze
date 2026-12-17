@@ -8,13 +8,12 @@
   gap: 8px;
   padding: 0 15px;
   border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: 8px;
   font-size: 0.84rem;
   font-weight: 650;
   line-height: 1;
   transition: background 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease;
-
-  &:hover:not(:disabled) { transform: translateY(-1px); }
+  &:active:not(:disabled) { transform: scale(0.985); }
 }
 .button--primary { background: $accent; color: #fff; &:hover:not(:disabled) { background: $accent-dark; } }
 .button--secondary { border-color: $line; background: $surface; color: $ink; &:hover:not(:disabled) { border-color: #c9d4ce; background: #fbfcfb; } }
@@ -27,11 +26,12 @@
 
 .surface {
   min-width: 0;
-  padding: 23px;
-  border: 1px solid $line;
-  border-radius: $radius;
-  background: $surface;
-  box-shadow: $shadow;
+  padding: 22px 0;
+  border: 0;
+  border-top: 1px solid $line;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .section-heading {
@@ -43,7 +43,7 @@
   h2 { margin-bottom: 4px; font-family: "Figtree Variable", sans-serif; font-size: 1rem; font-weight: 700; letter-spacing: -0.025em; }
   p { margin-bottom: 0; font-size: 0.81rem; }
 }
-.section-icon { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; border-radius: 10px; background: $accent-soft; color: $accent; }
+.section-icon { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; border-radius: 8px; background: $accent-soft; color: $accent; }
 .section-icon--danger { background: $danger-soft; color: $danger; }
 .subtle-link, .inline-link { display: inline-flex; align-items: center; gap: 6px; color: $accent; font-size: 0.78rem; font-weight: 650; }
 .subtle-link:hover, .inline-link:hover { color: $accent-dark; }
@@ -56,14 +56,14 @@
   width: 100%;
   min-width: 0;
   border: 1px solid #dfe6e2;
-  border-radius: 9px;
+  border-radius: 7px;
   background: #fff;
   color: $ink;
   font-size: 0.86rem;
   outline: none;
   transition: border-color 140ms ease, box-shadow 140ms ease;
 
-  &:focus { border-color: #61a997; box-shadow: 0 0 0 3px rgba(22, 118, 101, 0.1); }
+  &:focus { border-color: #5a9077; box-shadow: 0 0 0 3px rgba(23, 104, 79, 0.12); }
   &:disabled { background: #f5f7f5; color: #909b95; }
 }
 .input { height: 43px; padding: 0 12px; }
@@ -80,7 +80,7 @@
   margin: 0 0 16px;
   padding: 12px 14px;
   border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: 8px;
   font-size: 0.82rem;
   line-height: 1.45;
 }
@@ -97,7 +97,7 @@
 .empty-state { display: grid; min-height: 170px; justify-items: center; align-content: center; padding: 24px 12px; text-align: center; }
 .empty-state h2 { margin: 11px 0 5px; font-family: "Figtree Variable", sans-serif; font-size: 0.96rem; font-weight: 700; letter-spacing: -0.02em; }
 .empty-state p { max-width: 360px; margin: 0 0 14px; font-size: 0.81rem; }
-.empty-state-icon { display: grid; width: 41px; height: 41px; place-items: center; border-radius: 13px; background: #f1f5f2; color: #73857c; }
+.empty-state-icon { display: grid; width: 41px; height: 41px; place-items: center; border-radius: 9px; background: #edf1ee; color: #52665a; }
 
 .icon-button, .icon-link {
   display: grid;
@@ -105,17 +105,17 @@
   height: 34px;
   place-items: center;
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-radius: 7px;
   background: transparent;
   color: $muted;
 }
 .icon-button:hover, .icon-link:hover { border-color: $line; background: #f7f9f7; color: $ink; }
 .icon-button--danger:hover { border-color: #f0d7d2; background: $danger-soft; color: $danger; }
 
-.filter-tabs { display: flex; gap: 4px; width: fit-content; max-width: 100%; margin: 0 0 19px; padding: 4px; overflow-x: auto; border: 1px solid $line; border-radius: 11px; background: #edf1ee; }
-.filter-tab { flex: 0 0 auto; padding: 8px 12px; border: 0; border-radius: 8px; background: transparent; color: #697670; font-size: 0.77rem; font-weight: 600; white-space: nowrap; }
+.filter-tabs { display: flex; gap: 0; width: fit-content; max-width: 100%; margin: 0 0 19px; padding: 0; overflow-x: auto; border-bottom: 1px solid $line; }
+.filter-tab { flex: 0 0 auto; padding: 9px 13px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: $muted; font-size: 0.78rem; font-weight: 550; white-space: nowrap; }
 .filter-tab:hover { color: $ink; }
-.filter-tab.is-active { background: white; color: $ink; box-shadow: 0 1px 3px rgba(25, 45, 37, 0.09); }
+.filter-tab.is-active { border-bottom-color: $accent; color: $accent-dark; font-weight: 650; }
 
 .status-pill, .verify-pill, .count-badge {
   display: inline-flex;

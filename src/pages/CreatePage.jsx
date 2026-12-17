@@ -2,14 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
-  ArrowRight,
-  Check,
-  CheckCircle2,
   FileText,
   Image,
   LoaderCircle,
   ShieldCheck,
-  Sparkles,
   Upload,
 } from "lucide-react";
 import { api } from "@/components/api";
@@ -210,9 +206,8 @@ export function CreatePage() {
   return (
     <>
       <PageHeader
-        eyebrow="A simple three-step workflow"
-        title="Create useful cards from trusted material."
-        description="Add a source, choose where your cards belong, and let AI prepare a first draft."
+        title="Create cards from trusted material."
+        description="Add notes, choose a deck, and generate a draft you can review."
       />
       {error && <ErrorMessage onRetry={load}>{error}</ErrorMessage>}
       {settings && !settings.privacyBannerDismissed && (
@@ -224,9 +219,8 @@ export function CreatePage() {
       )}
       <div className="creation-steps" aria-label="Creation progress">
         {STEPS.map((item, index) => (
-          <div className={`creation-step${index <= stepIndex ? " is-active" : ""}`} key={item.id}>
-            <span className="creation-step-number">{index < stepIndex ? <Check size={14} /> : index + 1}</span>
-            <span>{item.label}</span>
+          <div className={`creation-step${index === stepIndex ? " is-active" : index < stepIndex ? " is-complete" : ""}`} key={item.id}>
+            {item.label}
           </div>
         ))}
       </div>
@@ -279,7 +273,7 @@ export function CreatePage() {
           {progress && <p className="progress-note"><LoaderCircle size={16} className="loading-spinner" />{progress}</p>}
           <div className="panel-footer">
             <span className="field-hint">Only use material you’re allowed to study from.</span>
-            <Button onClick={continueToOptions} loading={busy} disabled={overLimit || (!text.trim() && !files.length) || (imageExtractionPossible && !imageConsent)}>Continue <ArrowRight size={16} /></Button>
+            <Button onClick={continueToOptions} loading={busy} disabled={overLimit || (!text.trim() && !files.length) || (imageExtractionPossible && !imageConsent)}>Continue</Button>
           </div>
         </Surface>
       )}
@@ -310,10 +304,9 @@ export function CreatePage() {
                 </select>
                 <span className="field-hint">Your account’s configured provider must have a server API key.</span>
               </label>
-              <div className="generation-tip"><Sparkles size={17} /><span>Cards stay as drafts until you review and accept them.</span></div>
+              <p className="generation-tip">Cards stay as drafts until you review and accept them.</p>
             </div>
             <div className="source-preview">
-              <span className="preview-label">SOURCE PREVIEW</span>
               <h3>{title || files[0]?.name.replace(/\.[^.]+$/, "") || "Study notes"}</h3>
               <p>{text.slice(0, 620)}{text.length > 620 ? "…" : ""}</p>
               <span className="preview-count">{wordCount.toLocaleString()} words</span>
@@ -322,19 +315,17 @@ export function CreatePage() {
           {progress && <p className="progress-note"><LoaderCircle size={16} className="loading-spinner" />{progress}</p>}
           <div className="panel-footer">
             <button type="button" className="text-button" onClick={() => setStep("source")}><ArrowLeft size={15} /> Back to source</button>
-            <Button onClick={generateCards} loading={busy}><Sparkles size={16} /> Generate cards</Button>
+            <Button onClick={generateCards} loading={busy}>Generate cards</Button>
           </div>
         </Surface>
       )}
 
       {step === "complete" && (
         <Surface className="complete-panel">
-          <span className="complete-icon"><CheckCircle2 size={26} /></span>
-          <p className="eyebrow">First draft ready</p>
           <h2>{result?.cards?.length ?? 0} cards are ready for review.</h2>
           <p>Check the cloze, source quotes, and any verification notes before accepting your cards.</p>
           <div className="complete-actions">
-            <Button onClick={() => navigate(`/review?sourceId=${encodeURIComponent(result?.sourceId || "")}`)}>Review cards <ArrowRight size={16} /></Button>
+            <Button onClick={() => navigate(`/review?sourceId=${encodeURIComponent(result?.sourceId || "")}`)}>Review cards</Button>
             <Button variant="secondary" onClick={() => { setStep("source"); setText(""); setTitle(""); setFiles([]); setResult(null); }}>Create another set</Button>
           </div>
           <Link className="subtle-link" to="/train?tab=inspector">View the generation prompt</Link>
