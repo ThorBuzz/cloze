@@ -1,17 +1,27 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { textReveal01 } from "@/lib/text-reveal-01";
 import { AvatarStack, Button, Logo } from "@/components/ui";
 
 export function Welcome() {
   const router = useRouter();
   const session = authClient.useSession();
   const [filled, setFilled] = useState(false);
+  const welcomeRef = useRef<HTMLElement>(null);
   useEffect(() => { if (!session.isPending && session.data) router.replace("/home"); }, [router, session]);
+  useEffect(() => {
+    if (!welcomeRef.current) return;
+    let cancelled = false;
+    void document.fonts.ready.then(() => {
+      if (!cancelled) textReveal01(welcomeRef.current!);
+    });
+    return () => { cancelled = true; };
+  }, []);
 
-  return <main className="welcome">
+  return <main ref={welcomeRef} className="welcome">
     <div className="welcome-arc" aria-hidden="true" />
     <div className="welcome-grid" aria-hidden="true" />
     <header className="welcome-nav">
@@ -23,8 +33,8 @@ export function Welcome() {
     <section className="hero">
       <div className="hero-copy">
         <div className="trust-cue"><AvatarStack items={["A", "J", "M"]} extra={120} label="Over 1k study users" /><span>Over 1k study users</span></div>
-        <h1><span className="hero-sparkle" aria-hidden="true">✦</span>Turn your notes into <em>board-style cloze cards</em><span className="hero-squiggle" aria-hidden="true">~</span></h1>
-        <p>Build source-backed study cards, review every draft, and export a deck you can trust.</p>
+        <h1 data-reveal-01="words"><span className="hero-sparkle" aria-hidden="true">✦</span>Turn your notes into <em>board-style cloze cards</em><span className="hero-squiggle" aria-hidden="true">~</span></h1>
+        <p data-reveal-01="lines" data-delay="0.12">Build source-backed study cards, review every draft, and export a deck you can trust.</p>
         <div className="hero-actions"><Button onClick={() => router.push("/sign-up")}>Create account</Button><Button variant="secondary" onClick={() => router.push("/sign-in")}>Sign in</Button></div>
       </div>
 

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
 
 const cn = (...values: Array<string | false | null | undefined>) => values.filter(Boolean).join(" ");
@@ -25,17 +26,17 @@ export function Badge({ children, tone = "neutral" }: { children: ReactNode; ton
 export function Card({ children, className }: { children: ReactNode; className?: string }) { return <section className={cn("cf-card", className)}>{children}</section>; }
 export function Stat({ label, value, href }: { label: string; value: number | string; href?: string }) {
   const content = <><strong>{value}</strong><span>{label}</span></>;
-  return href ? <a className="cf-stat" href={href}>{content}</a> : <div className="cf-stat">{content}</div>;
+  return href ? <Link className="cf-stat" href={href} transitionTypes={["overlap"]}>{content}</Link> : <div className="cf-stat">{content}</div>;
 }
 export function DeckTile({ name, description, drafts, accepted, lastUpdated, href, progress }: { name: string; description?: string; drafts: number; accepted: number; lastUpdated?: string; href: string; progress?: number }) {
   return (
-    <a className="cf-deck-tile" href={href}>
+    <Link className="cf-deck-tile" href={href} transitionTypes={["overlap"]}>
       <strong>{name}</strong>
       {description && <p>{description}</p>}
       {progress !== undefined && <ProgressBar value={progress} label={`${name} progress`} />}
       <div className="cf-deck-meta"><span>{drafts} drafts</span><span>{accepted} accepted</span></div>
       {lastUpdated && <small>{lastUpdated}</small>}
-    </a>
+    </Link>
   );
 }
 export function AvatarStack({ items, extra, label }: { items: string[]; extra?: number; label?: string }) {

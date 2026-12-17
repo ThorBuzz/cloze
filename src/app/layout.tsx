@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`h-full antialiased ${dmSans.variable}`}>
+    <html lang="en" data-overlap-transition className={`h-full antialiased ${dmSans.variable}`}>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );
