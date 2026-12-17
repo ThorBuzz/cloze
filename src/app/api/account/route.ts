@@ -11,6 +11,6 @@ export async function DELETE(request: Request) {
   const confirmation = z.object({ confirm: z.literal("DELETE") }).safeParse(await request.json());
   if (!confirmation.success) return NextResponse.json({ error: "Confirm deletion by entering DELETE." }, { status: 400 });
 
-  await deleteAccountData(session.user.id);
+  await deleteAccountData(session.user.id, session.idToken);
   return NextResponse.json({ deleted: true });
 }

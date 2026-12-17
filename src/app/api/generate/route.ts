@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import { firestore } from "@/lib/firebase-admin";
+import { firestoreForToken } from "@/lib/firestore-rest";
 import { GenerateRequestSchema, GeneratedCardsSchema } from "@/lib/schemas";
 import { lintCard } from "@/lib/cloze";
 import { getRequestSession } from "@/lib/session";
@@ -48,11 +48,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Generation is unavailable until ANTHROPIC_API_KEY is set on the server." }, { status: 503 });
   }
 
-  const rulesRef = firestore.collection("users").doc(userId).collection("ruleSets").doc("default");
+  const firestore = firestoreForToken(session.idToken);
+  const rulesRef = firestore.collection(`users/${userId}/ruleSets`).doc("default");
   const activeRulesSnap = await rulesRef.get();
   const activeRules = activeRulesSnap.exists ? { id: activeRulesSnap.id, ...(activeRulesSnap.data() as { content: string }) } : null;
   if (!activeRules) return NextResponse.json({ error: "Generation rules are not configured for this account." }, { status: 500 });
-  const goldSnapshot = await firestore.collection("users").doc(userId).collection("goldExamples").get();
+  const goldSnapshot = await firestore.collection(`users/${userId}/goldExamples`).get();
   const examples = goldSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })).sort((left, right) => String((right as any).createdAt ?? "").localeCompare(String((left as any).createdAt ?? ""))) as Array<{ id: string; inputSnippet: string; cardText: string; cardExtra: string; note: string; createdAt?: string }>;
   const selectedExamples = examples
     .map((example) => ({ example, score: relevance(body.text!, example.inputSnippet) }))
@@ -72,7 +73,7 @@ export async function POST(request: Request) {
   ].join("\n\n");
 
   const requestedSource = body.sourceId
-    ? await firestore.collection("users").doc(userId).collection("sources").doc(body.sourceId).get()
+    ? await firestore.collection(`users/${userId}/sources`).doc(body.sourceId).get()
     : null;
   const sourceId = requestedSource && !requestedSource.exists
     ? randomUUID()
@@ -95,8 +96,8 @@ export async function POST(request: Request) {
         lastError = `Generated cards did not match the required format: ${parsed.error.issues[0]?.message ?? "invalid response"}`;
         continue;
       }
-      const previousCardsSnapshot = await firestore.collection("users").doc(userId).collection("cards").get();
-      const previousCards = previousCardsSnapshot.docs.map((doc) => doc.data()).filter((card) => card.status !== "rejected") as Array<{ text: string; status: string }>;
+      const previousCardsSnapshot = await firestore.collection(`users/${userId}/cards`).get();
+      const previousCards = previousCardsSnapshot.docs.map((doc) => doc.data()).filter((card): card is { text: string; status: string } => Boolean(card && card.status !== "rejected")) as Array<{ text: string; status: string }>;
       const createdCards: Array<typeof parsed.data.cards[number] & { id: string; sourceId: string; status: "draft"; lintFlags: string[]; createdAt: string }> = [];
       for (const card of parsed.data.cards) {
         const quoteMatches = normalizeQuote(body.text).includes(normalizeQuote(card.sourceQuote));
@@ -113,22 +114,19 @@ export async function POST(request: Request) {
           createdAt,
         });
       }
-      const userRef = firestore.collection("users").doc(userId);
-      const batch = firestore.batch();
-      batch.set(userRef.collection("sources").doc(sourceId), {
+      await firestore.collection(`users/${userId}/sources`).doc(sourceId).set({
         id: sourceId,
         title: body.title ?? "Untitled source",
         rawText: body.text,
         createdAt,
       }, { merge: true });
       for (const card of createdCards) {
-        batch.set(userRef.collection("cards").doc(card.id), {
+        await firestore.collection(`users/${userId}/cards`).doc(card.id).set({
           ...card,
           tags: card.tags,
           lintFlags: card.lintFlags,
         });
       }
-      await batch.commit();
       return NextResponse.json({ cards: createdCards, sourceId, systemPrompt, injectedExamples: selectedExamples });
     } catch (error) {
       lastError = error instanceof Error ? error.message : lastError;

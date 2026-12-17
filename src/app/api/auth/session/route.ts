@@ -8,21 +8,21 @@ export async function POST(request: Request) {
     const parsed = z.object({ idToken: z.string().min(1), mode: z.enum(["sign-in", "sign-up"]).default("sign-in") }).safeParse(await request.json());
     if (!parsed.success) return NextResponse.json({ error: "A valid ID token is required." }, { status: 400 });
 
-    const [{ firebaseAdminAuth }, { seedDatabase }, { signupEnabled }] = await Promise.all([
-      import("@/lib/firebase-admin"),
+    const [{ verifyFirebaseIdToken, createAppSession }, { seedDatabase }, { signupEnabled }] = await Promise.all([
+      import("@/lib/firebase-auth"),
       import("@/lib/db"),
       import("@/lib/auth"),
     ]);
 
-    const decoded = await firebaseAdminAuth.verifyIdToken(parsed.data.idToken, true);
+    const decoded = await verifyFirebaseIdToken(parsed.data.idToken);
+    const uid = decoded.sub;
     if (parsed.data.mode === "sign-up" && !signupEnabled) {
-      await firebaseAdminAuth.deleteUser(decoded.uid);
       return NextResponse.json({ error: "New account sign-up is currently disabled." }, { status: 403 });
     }
-    await seedDatabase(decoded.uid);
-    const expiresIn = 14 * 24 * 60 * 60 * 1000;
-    const cookie = await firebaseAdminAuth.createSessionCookie(parsed.data.idToken, { expiresIn });
-    const response = NextResponse.json({ authenticated: true, userId: decoded.uid });
+    await seedDatabase(uid, parsed.data.idToken);
+    const expiresIn = 7 * 24 * 60 * 60 * 1000;
+    const cookie = await createAppSession({ sub: uid, email: decoded.email, name: decoded.name, idToken: parsed.data.idToken });
+    const response = NextResponse.json({ authenticated: true, userId: uid });
     response.cookies.set("__session", cookie, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",

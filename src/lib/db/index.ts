@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { firestore } from "@/lib/firebase-admin";
+import { firestoreForToken } from "@/lib/firestore-rest";
 
 export const defaultRules = `- Vignette-style thinking: facts live in clinical context. Keep the clinical trigger/pivot (timeline, lab threshold, drug exposure, exam finding, demographic) VISIBLE outside the cloze.
 - Multi-step chains: where relevant, split into sequential clozes (diagnosis -> mechanism -> enzyme/substrate -> next step) using c1, c2, c3.
@@ -36,7 +36,8 @@ const seededExamples = [
   },
 ];
 
-export async function seedDatabase(userId: string) {
+export async function seedDatabase(userId: string, idToken: string) {
+  const firestore = firestoreForToken(idToken);
   const now = new Date().toISOString();
   const userRef = firestore.collection("users").doc(userId);
   await userRef.set({ id: userId, updatedAt: now }, { merge: true });

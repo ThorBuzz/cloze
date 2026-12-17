@@ -10,7 +10,7 @@ export const runtime = "nodejs";
 export async function GET(request: Request) {
   const session = await getRequestSession(request);
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
-  return NextResponse.json(await listGoldForUser(session.user.id));
+  return NextResponse.json(await listGoldForUser(session.user.id, session.idToken));
 }
 
 export async function POST(request: Request) {
@@ -29,7 +29,7 @@ export async function POST(request: Request) {
   const parsed = GoldExampleSchema.safeParse(candidate);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   try {
-    await saveGoldForUser(userId, parsed.data);
+    await saveGoldForUser(userId, parsed.data, session.idToken);
   } catch (error) {
     if (error instanceof OwnershipError) return NextResponse.json({ error: "Gold example not found." }, { status: 404 });
     throw error;
@@ -42,7 +42,7 @@ export async function DELETE(request: Request) {
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   const parsed = z.object({ id: z.string().min(1) }).safeParse(await request.json());
   if (!parsed.success) return NextResponse.json({ error: "Example id is required." }, { status: 400 });
-  const deleted = await deleteGoldForUser(session.user.id, parsed.data.id);
+  const deleted = await deleteGoldForUser(session.user.id, parsed.data.id, session.idToken);
   return deleted
     ? NextResponse.json({ deleted: true })
     : NextResponse.json({ error: "Gold example not found." }, { status: 404 });
