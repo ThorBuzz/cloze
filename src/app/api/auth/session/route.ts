@@ -7,10 +7,10 @@ import { signupEnabled } from "@/lib/auth";
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  const parsed = z.object({ idToken: z.string().min(1), mode: z.enum(["sign-in", "sign-up"]).default("sign-in") }).safeParse(await request.json());
-  if (!parsed.success) return NextResponse.json({ error: "A valid ID token is required." }, { status: 400 });
-
   try {
+    const parsed = z.object({ idToken: z.string().min(1), mode: z.enum(["sign-in", "sign-up"]).default("sign-in") }).safeParse(await request.json());
+    if (!parsed.success) return NextResponse.json({ error: "A valid ID token is required." }, { status: 400 });
+
     const decoded = await firebaseAdminAuth.verifyIdToken(parsed.data.idToken, true);
     if (parsed.data.mode === "sign-up" && !signupEnabled) {
       await firebaseAdminAuth.deleteUser(decoded.uid);
@@ -28,8 +28,10 @@ export async function POST(request: Request) {
       path: "/",
     });
     return response;
-  } catch {
-    return NextResponse.json({ error: "Could not verify your Firebase session." }, { status: 401 });
+  } catch (error) {
+    console.error("Firebase session error", error);
+    const message = error instanceof Error ? error.message : "Could not verify your Firebase session.";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 

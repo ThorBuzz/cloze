@@ -6,10 +6,20 @@ import { firebaseAuth } from "@/lib/firebase-client";
 
 async function createServerSession(user: User, mode: "sign-in" | "sign-up" = "sign-in") {
   const idToken = await user.getIdToken();
-  const response = await fetch("/api/auth/session", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idToken, mode }) });
+  const response = await fetch("/api/auth/session", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ idToken, mode }),
+  });
+  const text = await response.text();
+  let result: { error?: string } | null = null;
+  try {
+    result = text ? JSON.parse(text) as { error?: string } : null;
+  } catch {
+    result = null;
+  }
   if (!response.ok) {
-    const result = await response.json() as { error?: string };
-    throw new Error(result.error ?? "Could not create your session.");
+    throw new Error(result?.error || `Session failed (${response.status})${text ? `: ${text}` : ""}`);
   }
 }
 
