@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { authClient } from "@/lib/auth-client";
+import { authClient, authenticatedFetch } from "@/lib/auth-client";
 
 export function AccountMenu() {
   const router = useRouter();
@@ -22,7 +22,7 @@ export function AccountMenu() {
     setBusy(true);
     setError("");
     try {
-      const response = await fetch("/api/account", {
+      const response = await authenticatedFetch("/api/account", {
         method: "DELETE",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ confirm: "DELETE" }),

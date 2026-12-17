@@ -13,6 +13,7 @@ import { exportAnki } from "@/lib/export";
 import type { Card, GoldExample, RuleSet, Source } from "@/lib/schemas";
 import { Button } from "@/components/ui/button";
 import { AccountMenu } from "@/components/account-menu";
+import { authenticatedFetch } from "@/lib/auth-client";
 
 type Screen = "workspace" | "examples" | "rules" | "export" | "settings" | "prompt";
 type InjectedExample = Pick<GoldExample, "id" | "inputSnippet" | "cardText" | "cardExtra" | "note">;
@@ -172,7 +173,7 @@ export default function ClozeForge() {
         if (typeof settings.dark === "boolean") setDark(settings.dark);
       } catch { /* Keep local defaults. */ }
     });
-    fetch("/api/settings").then(async (response) => {
+    authenticatedFetch("/api/settings").then(async (response) => {
       if (!response.ok) return;
       const settings = await response.json() as { deckName: string; model: string; privacyBannerDismissed: boolean; reduceAnimations: boolean; onboardingComplete: boolean };
       setDeck(settings.deckName);
@@ -181,7 +182,7 @@ export default function ClozeForge() {
       setReduceMotion(settings.reduceAnimations);
       setOnboardingComplete(settings.onboardingComplete);
     }).catch(() => undefined).finally(() => setPreferencesLoaded(true));
-    fetch("/api/workspace").then(async (response) => {
+    authenticatedFetch("/api/workspace").then(async (response) => {
       if (!response.ok) return;
       const data = await response.json() as { sources?: Source[]; cards?: Card[]; goldExamples?: GoldExample[]; ruleSets?: RuleSet[] };
       setExamples(data.goldExamples ?? []);
@@ -212,7 +213,7 @@ export default function ClozeForge() {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
     document.documentElement.dataset.reduceMotion = reduceMotion ? "true" : "false";
     const timer = window.setTimeout(() => {
-      void fetch("/api/settings", {
+      void authenticatedFetch("/api/settings", {
         method: "PUT",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ deckName: deck, model, privacyBannerDismissed: !privacyBanner, reduceAnimations: reduceMotion, onboardingComplete }),
@@ -225,7 +226,7 @@ export default function ClozeForge() {
     if (!workspaceLoaded || !cards.length) return;
     const timer = window.setTimeout(() => {
       const serialCards = cards.map((card) => ({ ...card, tags: JSON.stringify(card.tags), lintFlags: JSON.stringify(card.lintFlags) }));
-      void fetch("/api/workspace", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ sources: [source], cards: serialCards }) }).catch(() => undefined);
+      void authenticatedFetch("/api/workspace", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ sources: [source], cards: serialCards }) }).catch(() => undefined);
     }, 500);
     return () => clearTimeout(timer);
   }, [cards, source, workspaceLoaded]);
@@ -286,7 +287,7 @@ export default function ClozeForge() {
     try {
       const generated: Card[] = [];
       for (let index = 0; index < batches.length; index++) {
-        const response = await fetch("/api/generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sourceId: `${source.id}-${index + 1}`, title: `${sourceTitle}${batches.length > 1 ? ` · Part ${index + 1}` : ""}`, text: batches[index], model }) });
+        const response = await authenticatedFetch("/api/generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sourceId: `${source.id}-${index + 1}`, title: `${sourceTitle}${batches.length > 1 ? ` · Part ${index + 1}` : ""}`, text: batches[index], model }) });
         const result = await response.json() as { cards?: Card[]; error?: string; systemPrompt?: string; injectedExamples?: InjectedExample[] };
         if (!response.ok) throw new Error(result.error ?? "Generation failed.");
         generated.push(...(result.cards ?? []).map((card) => ({ ...card, lintFlags: lintCard(card, generated) })));
@@ -306,7 +307,7 @@ export default function ClozeForge() {
     if (!selected) return;
     setBusy(true);
     try {
-      const response = await fetch("/api/generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sourceId: source.id, title: sourceTitle, text: `${selected.sourceQuote}\n\nFull context:\n${sourceText}`, model }) });
+      const response = await authenticatedFetch("/api/generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sourceId: source.id, title: sourceTitle, text: `${selected.sourceQuote}\n\nFull context:\n${sourceText}`, model }) });
       const result = await response.json() as { cards?: Card[]; error?: string; systemPrompt?: string; injectedExamples?: InjectedExample[] };
       if (!response.ok) throw new Error(result.error ?? "Regeneration failed.");
       if (!result.cards?.[0]) throw new Error("No replacement card was returned.");
@@ -320,7 +321,7 @@ export default function ClozeForge() {
 
   async function saveExample() {
     if (!selected) return;
-    const response = await fetch("/api/gold", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ inputSnippet: selected.sourceQuote, cardText: selected.text, cardExtra: selected.extra, note: selected.needsVerification ? selected.verificationReason : "Corrected review card" }) });
+    const response = await authenticatedFetch("/api/gold", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ inputSnippet: selected.sourceQuote, cardText: selected.text, cardExtra: selected.extra, note: selected.needsVerification ? selected.verificationReason : "Corrected review card" }) });
     const example = await response.json() as GoldExample & { error?: string };
     if (!response.ok) { setMessage(example.error ?? "Could not save this example."); return; }
     setExamples((current) => [example, ...current.filter((item) => item.id !== example.id)]);
@@ -328,12 +329,12 @@ export default function ClozeForge() {
   }
 
   async function deleteExample(id: string) {
-    await fetch("/api/gold", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) });
+    await authenticatedFetch("/api/gold", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) });
     setExamples((current) => current.filter((item) => item.id !== id));
   }
 
   async function saveGoldEdit(example: GoldExample) {
-    const response = await fetch("/api/gold", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(example) });
+    const response = await authenticatedFetch("/api/gold", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(example) });
     if (!response.ok) { setMessage("Could not save this example."); return; }
     const saved = await response.json() as GoldExample;
     setExamples((current) => current.map((item) => item.id === saved.id ? saved : item));
@@ -341,7 +342,7 @@ export default function ClozeForge() {
   }
 
   async function saveRules(reset = false) {
-    const response = await fetch("/api/rules", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(reset ? { reset: true } : { content: rules }) });
+    const response = await authenticatedFetch("/api/rules", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(reset ? { reset: true } : { content: rules }) });
     if (!response.ok) { setMessage("Could not save rules."); return; }
     const data = await response.json() as RuleSet;
     setActiveRules(data); setRules(data.content); setMessage(reset ? "Default rules restored." : "Active rules saved.");
@@ -352,7 +353,7 @@ export default function ClozeForge() {
     setBusy(true);
     const form = new FormData(); form.set("file", file);
     try {
-      const response = await fetch("/api/extract", { method: "POST", body: form });
+      const response = await authenticatedFetch("/api/extract", { method: "POST", body: form });
       const data = await response.json() as { title?: string; text?: string; error?: string };
       if (!response.ok) throw new Error(data.error ?? "Could not read the file.");
       setSourceTitle(data.title ?? file.name); setSourceText(data.text ?? "");

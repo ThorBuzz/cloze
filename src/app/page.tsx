@@ -1,9 +1,6 @@
-import { redirect } from "next/navigation";
-import { getServerSession } from "@/lib/session";
 import ClozeForge from "@/components/cloze-forge";
+import { AuthGate } from "@/components/auth-gate";
 
-export default async function Home() {
-  const session = await getServerSession();
-  if (!session) redirect("/sign-in");
-  return <ClozeForge />;
+export default function Home() {
+  return <AuthGate><ClozeForge /></AuthGate>;
 }
