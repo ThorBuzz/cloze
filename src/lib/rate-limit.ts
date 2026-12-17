@@ -20,3 +20,8 @@ const configuredLimit = Number.parseInt(process.env.GENERATE_LIMIT_PER_HOUR ?? "
 export const generationRateLimiter = createRateLimiter(
   Number.isInteger(configuredLimit) && configuredLimit > 0 ? configuredLimit : 20,
 );
+
+const configuredExtractLimit = Number.parseInt(process.env.EXTRACT_LIMIT_PER_HOUR ?? "30", 10);
+export const extractionRateLimiter = createRateLimiter(
+  Number.isInteger(configuredExtractLimit) && configuredExtractLimit > 0 ? configuredExtractLimit : 30,
+);

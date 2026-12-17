@@ -1,0 +1,18 @@
+export const EXTRACT_LIMITS = {
+  maxFileBytes: 25 * 1024 * 1024,
+  maxFilesPerRun: 20,
+  maxPdfPagesPerRun: 60,
+  maxImagesPerSession: 20,
+  imagesPerBatch: 8,
+  maxBatchBytes: 8 * 1024 * 1024,
+  maxImageBytes: 500 * 1024,
+  maxRequestBytes: 8 * 1024 * 1024,
+  maxImageDimension: 1600,
+  minImageDimension: 320,
+  imageQuality: 0.8,
+  minimumImageQuality: 0.4,
+  imageQualityStep: 0.15,
+  pdfDpi: 150,
+  scannedPageCharacterThreshold: 40,
+  aiConfirmationThreshold: 5,
+} as const;

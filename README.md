@@ -12,7 +12,7 @@ Requirements: Node.js 20+ and npm.
 2. Copy `.env.example` to `.env.local` and set `ANTHROPIC_API_KEY` and/or `GEMINI_API_KEY` on the server.
 3. Run `npm run dev` and open [http://localhost:3000](http://localhost:3000).
 
-Provider keys are read only by the server-side generation route. They are never returned to the browser. Source material is sent to the selected provider only when you explicitly select **Generate cards**. Remove patient identifiers before pasting or uploading material.
+Provider keys are read only by server-side routes and are never returned to the browser. Text documents are parsed locally; scanned PDF pages and selected slide/image content are sent to Gemini only when you explicitly select **Prepare & extract**. Review the scrubbed extracted text before generating; it is sent to the selected card-generation provider only when you choose **Generate cards**. Remove or crop patient identifiers from photos and slides before uploading. Original files and thumbnails are not stored.
 
 Authentication and application data use Firebase: Firebase Authentication stores accounts and Cloud Firestore stores per-user sources, cards, gold examples, rules, and settings. Configure `.env.local` from `.env.example`, enable Email/Password authentication in Firebase Console, and create a Firestore database. Card generation supports Gemini and Anthropic; set `LLM_PROVIDER=gemini` or `anthropic` and configure the matching server key. No analytics are configured.
 

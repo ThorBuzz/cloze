@@ -1,8 +1,8 @@
 "use client";
 
 import {
-  Activity, AlertTriangle, ArrowDownToLine, BookOpen, Check, ChevronDown,
-  ChevronLeft, ChevronRight, CircleHelp, ClipboardCheck, FileText, FlaskConical,
+  Activity, AlertTriangle, ArrowDown, ArrowDownToLine, ArrowUp, BookOpen, Check, ChevronDown,
+  ChevronLeft, ChevronRight, CircleHelp, ClipboardCheck, FileImage, FileText, FlaskConical,
   GraduationCap, Keyboard, Library, LoaderCircle, Menu, Moon, Plus, Search,
   Settings2, ShieldCheck, Sparkles, Sun, Trash2, Upload, X,
 } from "lucide-react";
@@ -15,9 +15,31 @@ import { Button } from "@/components/ui/button";
 import { AccountMenu } from "@/components/account-menu";
 import { authenticatedFetch } from "@/lib/auth-client";
 import { DEFAULT_LLM_MODELS, LLM_MODELS, type LlmModelId, type LlmProviderId } from "@/lib/llm/provider";
+import { firebaseAuth } from "@/lib/firebase-client";
+import { EXTRACT_LIMITS } from "@/lib/extract/config";
+import {
+  makeImageBatches, prepareFile, readExtractCache, sha256File,
+  writeExtractCache, type PreparedDocument,
+} from "@/lib/extract/client";
+import { scrubSourceIdentifiers } from "@/lib/extract/privacy";
 
 type Screen = "workspace" | "examples" | "rules" | "export" | "settings" | "prompt";
 type InjectedExample = Pick<GoldExample, "id" | "inputSnippet" | "cardText" | "cardExtra" | "note">;
+type UploadStatus = "queued" | "optimizing" | "extracting" | "done" | "error";
+type UploadEntry = {
+  id: string;
+  file: File;
+  status: UploadStatus;
+  progress: number;
+  optimizedSize?: number;
+  pageRange: string;
+  includeSlideImages: boolean;
+  forceReextract: boolean;
+  hash?: string;
+  prepared?: PreparedDocument;
+  extractedText?: string;
+  error?: string;
+};
 
 const sourceId = "sample-ghana-study-note";
 const studyText = `Approach to severe falciparum malaria
@@ -94,6 +116,11 @@ const defaultRules = `- Vignette-style thinking: facts live in clinical context.
 - Do not output patient names or identifiers.`;
 
 function words(value: string) { return value.trim() ? value.trim().split(/\s+/).length : 0; }
+function formatBytes(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 function chunksByHeading(value: string) {
   const sections = value.split(/(?=^#{1,3}\s|^[^\n]{3,80}\n[-=]{3,}\s*$)/m).filter((part) => part.trim());
   const chunks: string[] = [];
@@ -107,7 +134,10 @@ function chunksByHeading(value: string) {
 }
 
 function markedSource(text: string, quote: string) {
-  const ranges = [...text.matchAll(/\b(?:Mr|Mrs|Ms|Dr)\.?\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\b|\b(?:Patient|Name)\s*[:#-]?\s*[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?|\b(?:MRN|UHID|Hospital\s*(?:No|Number|ID))\s*[:#-]?\s*[A-Z0-9-]+|\b[A-Z]{2,}\d{4,}\b|\b\d{8,}\b/g)].map((match) => ({ start: match.index ?? 0, end: (match.index ?? 0) + match[0].length, type: "privacy" }));
+  const ranges = [
+    ...[...text.matchAll(/\b(?:Mr|Mrs|Ms|Dr)\.?\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\b|\b(?:Patient|Name)\s*[:#-]?\s*[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?|\b(?:MRN|UHID|Hospital\s*(?:No|Number|ID))\s*[:#-]?\s*[A-Z0-9-]+|\b[A-Z]{2,}\d{4,}\b|\b\d{8,}\b/g)].map((match) => ({ start: match.index ?? 0, end: (match.index ?? 0) + match[0].length, type: "privacy" })),
+    ...[...text.matchAll(/\[illegible\]|\[\?\]/gi)].map((match) => ({ start: match.index ?? 0, end: (match.index ?? 0) + match[0].length, type: "uncertain" })),
+  ];
   const quoteStart = quote ? text.indexOf(quote) : -1;
   if (quoteStart >= 0) ranges.push({ start: quoteStart, end: quoteStart + quote.length, type: "quote" });
   ranges.sort((a, b) => a.start - b.start);
@@ -153,11 +183,17 @@ export default function ClozeForge() {
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
   const [workspaceLoaded, setWorkspaceLoaded] = useState(false);
   const [onboardingComplete, setOnboardingComplete] = useState(false);
+  const [uploadQueue, setUploadQueue] = useState<UploadEntry[]>([]);
+  const [extracting, setExtracting] = useState(false);
+  const [aiExtractionCount, setAiExtractionCount] = useState(0);
+  const [extractionEstimate, setExtractionEstimate] = useState("");
+  const [draggingFiles, setDraggingFiles] = useState(false);
   const systemReducedMotion = useReducedMotion();
   const sourceRef = useRef<HTMLTextAreaElement>(null);
   const cardRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
+  const hasPendingUploads = uploadQueue.some((item) => item.status !== "done");
 
   const selected = cards.find((card) => card.id === selectedId) ?? cards[0];
   const shownCards = cards.filter((card) => filter === "all" || card.status === filter);
@@ -352,19 +388,181 @@ export default function ClozeForge() {
     setActiveRules(data); setRules(data.content); setMessage(reset ? "Default rules restored." : "Active rules saved.");
   }
 
-  async function upload(file?: File) {
-    if (!file) return;
+  function addFiles(files: FileList | File[]) {
+    const accepted: File[] = [];
+    const rejected: string[] = [];
+    for (const file of Array.from(files)) {
+      const extension = file.name.split(".").pop()?.toLowerCase();
+      if (extension === "ppt") { rejected.push(`${file.name}: legacy .ppt files are unsupported; save it as .pptx.`); continue; }
+      if (!["txt", "md", "docx", "pdf", "pptx", "jpg", "jpeg", "png", "webp", "gif", "heic", "heif"].includes(extension ?? "")) {
+        rejected.push(`${file.name}: unsupported file type.`);
+        continue;
+      }
+      if (file.size > EXTRACT_LIMITS.maxFileBytes) { rejected.push(`${file.name}: files must be 25 MB or smaller.`); continue; }
+      accepted.push(file);
+    }
+    const available = EXTRACT_LIMITS.maxFilesPerRun - uploadQueue.length;
+    if (accepted.length > available) {
+      rejected.push(`A maximum of ${EXTRACT_LIMITS.maxFilesPerRun} files can be queued per run.`);
+      accepted.splice(Math.max(0, available));
+    }
+    if (accepted.length) {
+      setUploadQueue((current) => [...current, ...accepted.map((file) => ({
+        id: crypto.randomUUID(), file, status: "queued" as const, progress: 0,
+        pageRange: "", includeSlideImages: false, forceReextract: false,
+      }))]);
+      setExtractionEstimate("");
+    }
+    if (rejected.length) setMessage(rejected.join(" "));
+  }
+
+  function moveUpload(index: number, direction: -1 | 1) {
+    setUploadQueue((current) => {
+      const destination = index + direction;
+      if (destination < 0 || destination >= current.length) return current;
+      const next = [...current];
+      [next[index], next[destination]] = [next[destination], next[index]];
+      return next;
+    });
+  }
+
+  async function extractUploads() {
+    const candidates = uploadQueue.filter((item) => item.status !== "done");
+    if (!candidates.length) return;
+    const userId = firebaseAuth.currentUser?.uid;
+    if (!userId) { setMessage("Sign in again before extracting files."); return; }
+    setExtracting(true);
     setBusy(true);
-    const form = new FormData(); form.set("file", file);
+    setMessage("");
+    setExtractionEstimate("");
+    const preparedItems: Array<{ item: UploadEntry; prepared: PreparedDocument; hash: string }> = [];
+    const documentText: Array<{ item: UploadEntry; text: string }> = [];
+    const failedFileIds = new Set<string>();
+    let cacheWriteFailed = false;
     try {
-      const response = await authenticatedFetch("/api/extract", { method: "POST", body: form });
-      const data = await response.json() as { title?: string; text?: string; error?: string };
-      if (!response.ok) throw new Error(data.error ?? "Could not read the file.");
-      setSourceTitle(data.title ?? file.name); setSourceText(data.text ?? "");
-      setSource({ ...source, title: data.title ?? file.name, rawText: data.text ?? "" });
-      setMessage(`${file.name} is ready.`);
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not read the file."); }
-    finally { setBusy(false); }
+      for (const item of candidates) {
+        let prepared = item.prepared;
+        const hash = item.hash ?? await sha256File(item.file);
+        const cachedText = !item.forceReextract ? readExtractCache(userId, hash) : null;
+        if (cachedText !== null) {
+          prepared = { segments: [{ marker: "", text: cachedText }], images: [], optimizedSize: new TextEncoder().encode(cachedText).length };
+          documentText.push({ item, text: cachedText });
+          setUploadQueue((current) => current.map((entry) => entry.id === item.id ? { ...entry, status: "queued", progress: 0, hash, prepared, optimizedSize: prepared!.optimizedSize, extractedText: cachedText, error: undefined } : entry));
+          continue;
+        }
+        if (!prepared) {
+          setUploadQueue((current) => current.map((entry) => entry.id === item.id ? { ...entry, status: "optimizing", progress: 8, error: undefined } : entry));
+          prepared = await prepareFile(item.file, { pageRange: item.pageRange, includeSlideImages: item.includeSlideImages });
+        }
+        preparedItems.push({ item, prepared, hash });
+        setUploadQueue((current) => current.map((entry) => entry.id === item.id ? { ...entry, status: "queued", progress: 0, hash, prepared, optimizedSize: prepared!.optimizedSize, error: undefined } : entry));
+      }
+
+      const imageTotal = preparedItems.reduce((sum, entry) => sum + entry.prepared.images.length, 0);
+      if (aiExtractionCount + imageTotal > EXTRACT_LIMITS.maxImagesPerSession) {
+        throw new Error(`This session is limited to ${EXTRACT_LIMITS.maxImagesPerSession} AI-extracted pages or images. Remove files or start a new session.`);
+      }
+      const scannedPages = preparedItems.reduce((sum, entry) => sum + (entry.prepared.pdfSummary?.scannedPages ?? 0), 0);
+      const estimate = `${scannedPages} scanned PDF pages and ${imageTotal - scannedPages} other images will use AI extraction.`;
+      setExtractionEstimate(estimate);
+      await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+      if (imageTotal > EXTRACT_LIMITS.aiConfirmationThreshold) {
+        if (!window.confirm(`${estimate}\nProceed with AI extraction?`)) return;
+      }
+
+      for (const { item, prepared, hash } of preparedItems) {
+        const extracted = new Map<number, string>();
+        let failedBatches = 0;
+        const batches = makeImageBatches(prepared.images);
+        if (batches.length) {
+          setUploadQueue((current) => current.map((entry) => entry.id === item.id ? { ...entry, status: "extracting", progress: 10 } : entry));
+        }
+        let completedImages = 0;
+        for (const batch of batches) {
+          let results: Array<{ marker: string; text: string }> | null = null;
+          let lastError = "This image batch could not be extracted.";
+          for (let attempt = 0; attempt < 2 && !results; attempt++) {
+            try {
+              const form = new FormData();
+              const metadata = await Promise.all(batch.map(async (image, index) => {
+                const field = `image-${index}`;
+                form.set(field, image.blob, `${field}.jpg`);
+                return { field, marker: image.marker };
+              }));
+              form.set("metadata", JSON.stringify({ images: metadata }));
+              const response = await authenticatedFetch("/api/extract", { method: "POST", body: form });
+              const body = await response.json() as { results?: Array<{ marker: string; text: string }>; error?: string };
+              if (!response.ok) throw new Error(body.error ?? "This image batch could not be extracted.");
+              if (!Array.isArray(body.results) || body.results.length !== batch.length) throw new Error("The extraction response did not match its image batch.");
+              results = body.results;
+            } catch (error) {
+              lastError = error instanceof Error ? error.message : lastError;
+              if (attempt === 0) await new Promise((resolve) => window.setTimeout(resolve, 600));
+            }
+          }
+          if (!results) {
+            failedBatches++;
+            failedFileIds.add(item.id);
+            setMessage(lastError);
+            continue;
+          }
+          for (const result of results) {
+            const index = prepared.images.findIndex((image) => image.marker === result.marker);
+            if (index >= 0) extracted.set(index, result.text);
+          }
+          completedImages += batch.length;
+          setAiExtractionCount((count) => count + batch.length);
+          setUploadQueue((current) => current.map((entry) => entry.id === item.id ? { ...entry, progress: Math.min(95, 10 + Math.round(85 * completedImages / prepared.images.length)) } : entry));
+        }
+        const rawText = prepared.segments.map((segment) => {
+          const text = segment.imageIndex === undefined ? segment.text ?? "" : extracted.get(segment.imageIndex) ?? `[Extraction failed: ${segment.marker}]`;
+          return `${segment.marker ? `${segment.marker}\n` : ""}${text}`.trim();
+        }).filter(Boolean).join("\n\n");
+        const text = scrubSourceIdentifiers(rawText);
+        if (!failedBatches && !writeExtractCache(userId, hash, text)) cacheWriteFailed = true;
+        documentText.push({ item, text });
+        setUploadQueue((current) => current.map((entry) => entry.id === item.id ? {
+          ...entry,
+          status: failedBatches ? "error" : "done",
+          progress: failedBatches ? Math.min(95, entry.progress) : 100,
+          hash,
+          prepared,
+          extractedText: text,
+          error: failedBatches ? `${failedBatches} image batch(es) failed. Retry extraction or remove this file.` : undefined,
+        } : entry));
+      }
+
+      const ordered = candidates.flatMap((item) => {
+        const result = documentText.find((entry) => entry.item.id === item.id);
+        return result ? [result.text] : [];
+      });
+      for (const result of documentText) {
+        setUploadQueue((current) => current.map((entry) => entry.id === result.item.id && !failedFileIds.has(entry.id)
+          ? { ...entry, status: "done", progress: 100, extractedText: result.text, error: undefined }
+          : entry));
+      }
+      if (ordered.length) {
+        const output = ordered.length > 1 ? ordered.map((text, index) => `--- Document ${index + 1} ---\n${text}`).join("\n\n") : ordered[0];
+        const title = candidates.length === 1 ? candidates[0].file.name.replace(/\.[^.]+$/, "") : `${ordered.length} extracted files`;
+        setSourceTitle(title);
+        setSourceText(output);
+        setSource((old) => ({ ...old, title, rawText: output }));
+      }
+      setMessage(failedFileIds.size
+        ? "Some batches failed. Successful extractions are available for review; resolve failed files before generating."
+        : cacheWriteFailed
+          ? `${ordered.length} file(s) extracted, but the browser could not save the local extraction cache. Review the source before generating.`
+          : `${ordered.length} file(s) extracted. Review and edit the source before generating.`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not extract these files.";
+      setMessage(message);
+      for (const item of candidates) {
+        setUploadQueue((current) => current.map((entry) => entry.id === item.id && entry.status !== "done" ? { ...entry, status: "error", error: message } : entry));
+      }
+    } finally {
+      setExtracting(false);
+      setBusy(false);
+    }
   }
 
   function updatePane(event: React.PointerEvent<HTMLDivElement>, index: number) {
@@ -394,15 +592,39 @@ export default function ClozeForge() {
 
   function workspace() {
     return <section className="workspace">
-      <header className="workspace-head"><div><div className="eyebrow">MDCG STAGE 1 · THEORY</div><h1>Study workspace</h1></div><div className="head-actions"><span className="stat"><i className="dot" />{cards.filter((card) => card.status === "draft").length} to review</span><span className="stat"><i className="dot green" />{accepted.length} accepted</span><Button type="button" onClick={() => void generate()} disabled={busy}>{busy ? <LoaderCircle size={15} /> : <Sparkles size={15} />}{busy ? "Working" : "Generate cards"}</Button></div></header>
-      {privacyBanner && <div className="banner"><ShieldCheck size={16} /><span><strong>Remove patient identifiers before pasting.</strong> Likely names and hospital numbers are highlighted in the source.</span><button onClick={() => setPrivacyBanner(false)} aria-label="Dismiss privacy banner"><X size={14} /></button></div>}
+      <header className="workspace-head"><div><div className="eyebrow">MDCG STAGE 1 · THEORY</div><h1>Study workspace</h1></div><div className="head-actions"><span className="stat"><i className="dot" />{cards.filter((card) => card.status === "draft").length} to review</span><span className="stat"><i className="dot green" />{accepted.length} accepted</span><Button type="button" onClick={() => void generate()} disabled={busy || extracting || hasPendingUploads}>{busy ? <LoaderCircle size={15} /> : <Sparkles size={15} />}{busy ? "Working" : "Generate cards"}</Button></div></header>
+      {privacyBanner && <div className="banner"><ShieldCheck size={16} /><span><strong>Photos and slides can contain patient identifiers.</strong> Remove or crop them first; image metadata is stripped, and extracted text is scrubbed for review.</span><button onClick={() => setPrivacyBanner(false)} aria-label="Dismiss privacy banner"><X size={14} /></button></div>}
       {sourceWordCount > 1500 && <div className="banner warning"><AlertTriangle size={16} /><span>{sourceWordCount.toLocaleString()} words · split into {chunks.length} heading-based chunks.</span><label><input type="checkbox" checked={chunking} onChange={(event) => setChunking(event.target.checked)} /> Auto-chunk</label></div>}
       {message && <div className="message" role="status">{message}<button onClick={() => setMessage("")} aria-label="Dismiss"><X size={14} /></button></div>}
       <div className="workbench" style={{ gridTemplateColumns: `${paneSizes[0]}fr 8px ${paneSizes[1]}fr 8px ${paneSizes[2]}fr` }}>
-        <section className="pane source-pane"><header className="pane-head"><div className="pane-title"><span className="pane-symbol source-symbol"><FileText size={15} /></span><span><strong>Source material</strong><small>{sourceWordCount.toLocaleString()} words</small></span></div><div className="pane-tools"><button title="Upload .txt, .md, .docx, or .pdf" onClick={() => fileRef.current?.click()}><Upload size={15} /></button><button title="Clear source" onClick={() => { setSourceText(""); setSourceTitle(""); }}><Trash2 size={14} /></button></div><input ref={fileRef} hidden type="file" accept=".txt,.md,.docx,.pdf" onChange={(event) => void upload(event.target.files?.[0])} /></header>
+        <section className="pane source-pane"><header className="pane-head"><div className="pane-title"><span className="pane-symbol source-symbol"><FileText size={15} /></span><span><strong>Source material</strong><small>{sourceWordCount.toLocaleString()} words</small></span></div><div className="pane-tools"><button title="Choose files to extract" onClick={() => fileRef.current?.click()}><Upload size={15} /></button><button title="Clear source" onClick={() => { setSourceText(""); setSourceTitle(""); }}><Trash2 size={14} /></button></div><input ref={fileRef} hidden type="file" multiple accept=".txt,.md,.docx,.pdf,.pptx,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif" onChange={(event) => { if (event.target.files) addFiles(event.target.files); event.target.value = ""; }} /></header>
+          <div className={`extract-zone ${draggingFiles ? "dragging" : ""}`} onDragEnter={(event) => { event.preventDefault(); setDraggingFiles(true); }} onDragOver={(event) => event.preventDefault()} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDraggingFiles(false); }} onDrop={(event) => { event.preventDefault(); setDraggingFiles(false); addFiles(event.dataTransfer.files); }} onPaste={(event) => { const images = Array.from(event.clipboardData.files).filter((file) => file.type.startsWith("image/")); if (images.length) { event.preventDefault(); addFiles(images); } }} tabIndex={0} role="group" aria-label="Add files to extract">
+            <div className="extract-zone-head"><Upload size={15} /><span><strong>Drop files, paste an image, or browse</strong><small>Text, Word, PDF, PowerPoint, and images · up to 25 MB each</small></span><Button type="button" onClick={() => fileRef.current?.click()} disabled={extracting}>Browse</Button></div>
+            <p className="extract-privacy"><ShieldCheck size={12} /> Photos and slides may contain patient identifiers. Remove or crop them first.</p>
+            {uploadQueue.length > 0 && <div className="upload-queue" aria-label="File extraction queue">
+              {uploadQueue.map((item, index) => {
+                const extension = item.file.name.split(".").pop()?.toLowerCase();
+                const ImageIcon = extension && ["jpg", "jpeg", "png", "webp", "gif", "heic", "heif"].includes(extension) ? FileImage : FileText;
+                return <article className={`upload-item ${item.status}`} key={item.id}>
+                  <ImageIcon size={15} /><div className="upload-item-main"><div className="upload-item-title"><strong title={item.file.name}>{item.file.name}</strong><span>{item.status}</span></div>
+                    <small>{formatBytes(item.file.size)} → {item.optimizedSize === undefined ? "—" : formatBytes(item.optimizedSize)}</small>
+                    {item.status === "optimizing" || item.status === "extracting" ? <progress max={100} value={item.progress} /> : null}
+                    {item.prepared?.pdfSummary && <small>{item.prepared.pdfSummary.textPages} text pages, {item.prepared.pdfSummary.scannedPages} scanned pages ({item.prepared.pdfSummary.selectedPages} selected)</small>}
+                    {item.error && <small className="upload-error">{item.error}</small>}
+                    {extension === "pdf" && <label className="upload-option">Pages <input aria-label={`Page range for ${item.file.name}`} placeholder="All (max 60)" value={item.pageRange} disabled={extracting} onChange={(event) => setUploadQueue((current) => current.map((entry) => entry.id === item.id ? { ...entry, pageRange: event.target.value, prepared: undefined, forceReextract: true, status: "queued" } : entry))} /></label>}
+                    {extension === "pptx" && <><label className="upload-option"><input type="checkbox" checked={item.includeSlideImages} disabled={extracting} onChange={(event) => setUploadQueue((current) => current.map((entry) => entry.id === item.id ? { ...entry, includeSlideImages: event.target.checked, prepared: undefined, forceReextract: true, status: "queued" } : entry))} /> Include slide images</label><small className="slide-hint">Slides that are mostly diagrams extract better if you export them to PDF first.</small></>}
+                    {item.status === "done" && <button className="reextract-button" disabled={extracting} onClick={() => setUploadQueue((current) => current.map((entry) => entry.id === item.id ? { ...entry, status: "queued", forceReextract: true, prepared: undefined } : entry))}>Re-extract</button>}
+                  </div>
+                  <div className="upload-item-controls"><button title="Move up" aria-label={`Move ${item.file.name} up`} disabled={index === 0 || extracting} onClick={() => moveUpload(index, -1)}><ArrowUp size={13} /></button><button title="Move down" aria-label={`Move ${item.file.name} down`} disabled={index === uploadQueue.length - 1 || extracting} onClick={() => moveUpload(index, 1)}><ArrowDown size={13} /></button><button title="Remove file" aria-label={`Remove ${item.file.name}`} disabled={extracting} onClick={() => setUploadQueue((current) => current.filter((entry) => entry.id !== item.id))}><X size={13} /></button></div>
+                </article>;
+              })}
+              {extractionEstimate && <p className="extract-estimate">{extractionEstimate}</p>}
+              <div className="extract-controls"><span>{aiExtractionCount} AI-extracted pages/images this session</span><Button type="button" onClick={() => void extractUploads()} disabled={extracting || !hasPendingUploads}>{extracting ? <LoaderCircle size={13} /> : <FileImage size={13} />}{extracting ? "Extracting" : "Prepare & extract"}</Button></div>
+            </div>}
+          </div>
           <input className="source-name" value={sourceTitle} onChange={(event) => setSourceTitle(event.target.value)} aria-label="Source title" placeholder="Name this source" />
           <div className="source-wrap"><div ref={overlayRef} className="source-underlay" aria-hidden>{markedSource(sourceText, selected?.sourceQuote ?? "")}</div><textarea ref={sourceRef} className="source-input" value={sourceText} onChange={(event) => { setSourceText(event.target.value); setSource((old) => ({ ...old, title: sourceTitle, rawText: event.target.value })); }} onScroll={(event) => { if (overlayRef.current) overlayRef.current.scrollTop = event.currentTarget.scrollTop; }} aria-label="Paste study material" spellCheck={false} /></div>
-          <footer className="source-foot"><span><FileText size={12} /> Paste or upload</span><button onClick={() => fileRef.current?.click()}>Browse files <ChevronRight size={12} /></button></footer>
+          <footer className="source-foot"><span><FileText size={12} /> Paste or extract files</span><button onClick={() => fileRef.current?.click()}>Browse files <ChevronRight size={12} /></button></footer>
         </section>
         <div className="grab" role="separator" aria-label="Resize source pane" onPointerDown={(event) => updatePane(event, 0)}><i /></div>
         <section className="pane card-pane"><header className="pane-head"><div className="pane-title"><span className="pane-symbol list-symbol"><ClipboardCheck size={15} /></span><span><strong>Generated cards</strong><small>{shownCards.length} cards · {cards.filter((card) => card.lintFlags.length).length} with lint flags</small></span></div><button className="icon-button" title="Cards are never auto-accepted" onClick={() => setMessage("Review each card before accepting.")}><CircleHelp size={15} /></button></header>

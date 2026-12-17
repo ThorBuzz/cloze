@@ -26,6 +26,21 @@ export type CardGenerationProvider = {
   generateCards(input: GenerateCardsInput): Promise<unknown>;
 };
 
+export type ExtractTextImage = {
+  data: string;
+  mimeType: string;
+  marker: string;
+};
+
+export type ExtractTextInput = {
+  model: string;
+  images: ExtractTextImage[];
+};
+
+export type TextExtractionProvider = {
+  extractText(input: ExtractTextInput): Promise<string>;
+};
+
 export function getLlmProviderForModel(model: string): LlmProviderId {
   return LLM_MODELS.find((candidate) => candidate.id === model)?.provider ?? "gemini";
 }
