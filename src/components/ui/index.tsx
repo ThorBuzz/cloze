@@ -4,16 +4,16 @@ import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAt
 
 const cn = (...values: Array<string | false | null | undefined>) => values.filter(Boolean).join(" ");
 
-export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "ghost" | "danger" };
+export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "ghost" | "accent" | "danger" };
 export function Button({ variant = "primary", className, ...props }: ButtonProps) {
   return <button className={cn("cf-button", `cf-button-${variant}`, className)} {...props} />;
 }
 export function IconButton({ children, label, className, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
   return <button aria-label={label} title={label} className={cn("cf-icon-button", className)} {...props}>{children}</button>;
 }
-export function Input(props: InputHTMLAttributes<HTMLInputElement>) { return <input className={cn("cf-input", props.className)} {...props} />; }
-export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) { return <textarea className={cn("cf-textarea", props.className)} {...props} />; }
-export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) { return <select className={cn("cf-select", props.className)} {...props} />; }
+export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) { return <input className={cn("cf-input", className)} {...props} />; }
+export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) { return <textarea className={cn("cf-textarea", className)} {...props} />; }
+export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) { return <select className={cn("cf-select", className)} {...props} />; }
 export function Switch({ checked, onCheckedChange, label }: { checked: boolean; onCheckedChange: (value: boolean) => void; label: string }) {
   return <button type="button" role="switch" aria-label={label} aria-checked={checked} onClick={() => onCheckedChange(!checked)} className={cn("cf-switch", checked && "cf-switch-on")}><span /></button>;
 }
@@ -27,8 +27,24 @@ export function Stat({ label, value, href }: { label: string; value: number | st
   const content = <><strong>{value}</strong><span>{label}</span></>;
   return href ? <a className="cf-stat" href={href}>{content}</a> : <div className="cf-stat">{content}</div>;
 }
-export function DeckTile({ name, description, drafts, accepted, lastUpdated, href }: { name: string; description?: string; drafts: number; accepted: number; lastUpdated?: string; href: string }) {
-  return <a className="cf-deck-tile" href={href}><strong>{name}</strong>{description && <p>{description}</p>}<div><span>{drafts} drafts</span><span>{accepted} accepted</span></div>{lastUpdated && <small>{lastUpdated}</small>}</a>;
+export function DeckTile({ name, description, drafts, accepted, lastUpdated, href, progress }: { name: string; description?: string; drafts: number; accepted: number; lastUpdated?: string; href: string; progress?: number }) {
+  return (
+    <a className="cf-deck-tile" href={href}>
+      <strong>{name}</strong>
+      {description && <p>{description}</p>}
+      {progress !== undefined && <ProgressBar value={progress} label={`${name} progress`} />}
+      <div className="cf-deck-meta"><span>{drafts} drafts</span><span>{accepted} accepted</span></div>
+      {lastUpdated && <small>{lastUpdated}</small>}
+    </a>
+  );
+}
+export function AvatarStack({ items, extra, label }: { items: string[]; extra?: number; label?: string }) {
+  return (
+    <span className="cf-avatars" role="img" aria-label={label}>
+      {items.map((item, index) => <span key={`${item}-${index}`} className="cf-avatar" aria-hidden="true">{item}</span>)}
+      {extra !== undefined && extra > 0 && <span className="cf-avatar cf-avatar-count" aria-hidden="true">+{extra}</span>}
+    </span>
+  );
 }
 export function Stepper({ steps, value }: { steps: string[]; value: number }) { return <ol className="cf-stepper">{steps.map((step, index) => <li key={step} className={index < value ? "complete" : index === value ? "active" : ""}><span>{index < value ? "✓" : index + 1}</span>{step}</li>)}</ol>; }
 export function Sheet({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {

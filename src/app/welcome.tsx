@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { authClient } from "@/lib/auth-client";
-import { Button, Logo } from "@/components/ui";
+import { AvatarStack, Button, Logo } from "@/components/ui";
 
 export function Welcome() {
   const router = useRouter();
@@ -11,14 +11,33 @@ export function Welcome() {
   const [filled, setFilled] = useState(false);
   useEffect(() => { if (!session.isPending && session.data) router.replace("/home"); }, [router, session]);
 
-  return <main className="welcome"><div className="welcome-inner">
-    <header className="welcome-nav"><Logo /><div className="welcome-actions"><Button variant="secondary" onClick={() => router.push("/sign-in")}>Sign in</Button><Button onClick={() => router.push("/sign-up")}>Create account</Button></div></header>
-    <section className="hero"><div><h1>Board-style cloze cards from your notes</h1><p>Turn your notes into board-style cloze cards</p><div className="welcome-actions" style={{ justifyContent: "center" }}><Button onClick={() => router.push("/sign-up")}>Create account</Button><Button variant="secondary" onClick={() => router.push("/sign-in")}>Sign in</Button></div></div></section>
-    <section className="demo-card" aria-label="Cloze example"><small>Try it</small><p className="demo-sentence">A blood film is used to identify <button className={filled ? "filled" : ""} onClick={() => setFilled((value) => !value)}>{filled ? "malaria parasites" : "[blank]"}</button>.</p></section>
-    <section className="feature-grid"><article><h2>1. Add your material</h2><p>Paste text or add a document, slides, PDF, or photo.</p></article><article><h2>2. Check and generate</h2><p>Review the source, then generate grounded cards.</p></article><article><h2>3. Review and export</h2><p>Accept cards you trust and export your selected Anki deck.</p></article></section>
-    <section><h2>What you can add</h2><p>Text, Word, PDF, slides, and photos.</p></section>
-    <section className="feature-grid"><article><h2>You stay in control</h2><p>Every card is a draft you review. Nothing is auto-accepted.</p></article><article><h2>Check local guidelines</h2><p>Cards linked to local-guideline claims are flagged for checking.</p></article><article><h2>Protect identifiers</h2><p>Remove patient identifiers before pasting or uploading.</p></article></section>
-    <section><h2>Built for MDCG Stage 1</h2></section>
-    <footer className="welcome-footer">Study aid, not medical advice. Verify against current Ghana STG.</footer>
-  </div></main>;
+  return <main className="welcome">
+    <div className="welcome-arc" aria-hidden="true" />
+    <div className="welcome-grid" aria-hidden="true" />
+    <header className="welcome-nav">
+      <Logo />
+      <nav aria-label="Public navigation"><a href="#how">How it works</a><a href="#features">Features</a><a href="#safety">Safety</a></nav>
+      <div className="welcome-actions"><Button variant="secondary" onClick={() => router.push("/sign-in")}>Sign in</Button><Button onClick={() => router.push("/sign-up")}>Create account</Button></div>
+    </header>
+
+    <section className="hero">
+      <div className="hero-copy">
+        <div className="trust-cue"><AvatarStack items={["A", "J", "M"]} extra={120} label="Over 1k study users" /><span>Over 1k study users</span></div>
+        <h1><span className="hero-sparkle" aria-hidden="true">✦</span>Turn your notes into <em>board-style cloze cards</em><span className="hero-squiggle" aria-hidden="true">~</span></h1>
+        <p>Build source-backed study cards, review every draft, and export a deck you can trust.</p>
+        <div className="hero-actions"><Button onClick={() => router.push("/sign-up")}>Create account</Button><Button variant="secondary" onClick={() => router.push("/sign-in")}>Sign in</Button></div>
+      </div>
+
+      <div className="flashcard-stage" aria-label="Cloze card examples">
+        <article className="flashcard flashcard-left"><span>MEDICINE</span><p>Falciparum malaria can cause <b>microvascular sequestration</b>.</p></article>
+        <article className="flashcard flashcard-center"><span>P1 · BASIC SCIENCE</span><button className={filled ? "filled" : ""} onClick={() => setFilled((value) => !value)}>{filled ? "PfEMP1" : "[answer]"}</button><p>binds endothelial adhesion molecules.</p></article>
+        <article className="flashcard flashcard-right"><span>P2 · CLINICAL</span><p>A fever with parasites on a thin film suggests <b>falciparum malaria</b>.</p></article>
+      </div>
+    </section>
+
+    <section id="how" className="welcome-feature-band"><article><span>01</span><h2>Add your material</h2><p>Paste text or add a document, slides, PDF, or photo.</p></article><article><span>02</span><h2>Check and generate</h2><p>Review the source, then generate grounded cards.</p></article><article><span>03</span><h2>Review and export</h2><p>Accept cards you trust and export to Anki.</p></article></section>
+    <section id="features" className="welcome-details"><div><p className="eyebrow">What you can add</p><h2>Text, Word, PDF, slides, and photos.</h2></div><div className="welcome-control-list"><span>Source passages</span><span>Deterministic lint</span><span>Anki export</span></div></section>
+    <section id="safety" className="welcome-safety"><p className="eyebrow">You stay in control</p><h2>Every card stays a draft until you accept it.</h2><div className="welcome-safety-grid"><article><strong>Check identifiers</strong><p>Remove patient identifiers before pasting.</p></article><article><strong>Verify guidelines</strong><p>Local-guideline cards are flagged for checking.</p></article><article><strong>Nothing is automatic</strong><p>Nothing is auto-accepted or silently exported.</p></article></div></section>
+    <footer className="welcome-footer"><Logo /><p>Built for MDCG Stage 1 · Study aid, not medical advice. Verify against current Ghana STG.</p></footer>
+  </main>;
 }
