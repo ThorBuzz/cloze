@@ -60,6 +60,10 @@ class RestDocumentSnapshot {
   constructor(private idToken: string, public exists: boolean, public id: string, public path: string, private document: { fields?: Record<string, FirestoreValue> } | null) {}
   data() { return this.document ? documentData(this.document) : undefined; }
   get(field: string) { return this.data()?.[field]; }
+  async set(data: Record<string, unknown>) {
+    const fields = Object.fromEntries(Object.entries(data).map(([key, value]) => [key, toFirestoreValue(value)]));
+    await request(this.idToken, `${this.path}?${Object.keys(data).map((field) => `updateMask.fieldPaths=${encodeURIComponent(field)}`).join("&")}`, { method: "PATCH", body: JSON.stringify({ fields }) });
+  }
   async delete() { await request(this.idToken, this.path, { method: "DELETE" }); }
 }
 
@@ -91,6 +95,7 @@ class RestQuerySnapshot {
 
 class RestCollectionRef {
   constructor(private idToken: string, public path: string) {}
+  collection(collectionId: string) { return new RestCollectionRef(this.idToken, `${this.path}/${collectionId}`); }
   doc(id: string) { return new RestDocumentRef(this.idToken, `${this.path}/${id}`); }
   async get() {
     const response = await request(this.idToken, this.path) as { documents?: Array<{ name: string; fields?: Record<string, FirestoreValue> }> };

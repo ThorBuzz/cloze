@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
-import "./atlas.css";
+import "./app.css";
 
 export const metadata: Metadata = {
   title: "ClozeForge | MDCG Stage 1 Study Studio",

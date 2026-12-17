@@ -40,7 +40,7 @@ function tagsField(card: Card) {
     ...card.tags,
     card.paper,
     card.discipline,
-    ...(card.needsVerification ? ["verify"] : []),
+    ...(card.needsVerification && !card.verifiedAt ? ["verify"] : []),
   ]
     .map((tag) => tag.trim().replace(/\s+/g, "_"))
     .filter(Boolean);
@@ -55,11 +55,13 @@ export function exportAnki(cards: Card[], deckName: string) {
     "#notetype:Cloze",
     `#deck:${headerField(deckName)}`,
     "#tags column:3",
+    "#guid column:4",
   ];
   const rows = accepted.map((card) => [
     textField(card.text),
     markdownToHtml(card.extra),
     tagsField(card),
+    card.id,
   ].join("\t"));
   return [...header, ...rows].join("\n");
 }

@@ -1,6 +1,5 @@
-import ClozeForge from "@/components/cloze-forge";
-import { AuthGate } from "@/components/auth-gate";
+import { Welcome } from "./welcome";
 
-export default function Home() {
-  return <AuthGate><ClozeForge /></AuthGate>;
+export default function Page() {
+  return <Welcome />;
 }

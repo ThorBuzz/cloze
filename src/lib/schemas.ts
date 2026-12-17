@@ -32,6 +32,9 @@ export const GeneratedCardsSchema = z.object({
 export const CardSchema = GeneratedCardSchema.extend({
   id: z.string(),
   sourceId: z.string(),
+  deckId: z.string().optional(),
+  exportedAt: z.string().nullable().optional(),
+  verifiedAt: z.string().nullable().optional(),
   status: StatusSchema,
   lintFlags: z.array(z.string()),
   createdAt: z.string(),
@@ -39,6 +42,7 @@ export const CardSchema = GeneratedCardSchema.extend({
 
 export const SourceSchema = z.object({
   id: z.string(),
+  deckId: z.string().nullable().optional(),
   title: z.string(),
   rawText: z.string(),
   createdAt: z.string(),
@@ -67,6 +71,7 @@ export const WorkspacePayloadSchema = z.object({
 
 export const GenerateRequestSchema = z.object({
   sourceId: z.string().optional(),
+  deckId: z.string().optional(),
   title: z.string().optional(),
   text: z.string().min(40).max(30000, "Source text must be 30,000 characters or fewer."),
   model: GenerationModelSchema.optional(),

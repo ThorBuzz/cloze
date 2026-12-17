@@ -22,24 +22,25 @@ describe("Anki export", () => {
   it("writes Cloze import headers and three tab-separated columns", () => {
     const output = exportAnki([sample], "MDCG Theory");
     const lines = output.split("\n");
-    expect(lines.slice(0, 5)).toEqual([
+    expect(lines.slice(0, 6)).toEqual([
       "#separator:tab",
       "#html:true",
       "#notetype:Cloze",
       "#deck:MDCG Theory",
       "#tags column:3",
+      "#guid column:4",
     ]);
-    expect(lines[5].split("\t")).toHaveLength(3);
-    expect(lines[5]).toContain("&bull; Lipase is elevated<br>");
-    expect(lines[5]).toContain("<strong>clinical context</strong>");
-    expect(lines[5]).toContain("HbA1c &lt;6.5%.");
-    expect(lines[5].split("\t")[2]).toBe("medicine Paper_1 P2 Medicine verify");
+    expect(lines[6].split("\t")).toHaveLength(4);
+    expect(lines[6]).toContain("&bull; Lipase is elevated<br>");
+    expect(lines[6]).toContain("<strong>clinical context</strong>");
+    expect(lines[6]).toContain("HbA1c &lt;6.5%.");
+    expect(lines[6].split("\t")[2]).toBe("medicine Paper_1 P2 Medicine verify");
   });
 
-  it("keeps tabs and newlines inside fields from breaking the three-column row", () => {
+  it("keeps tabs and newlines inside fields from breaking the four-column row", () => {
     const output = exportAnki([{ ...sample, text: "A patient has {{c1::pain}}\tfor two days.\nThe exam is stable." }], "Deck");
     const row = output.split("\n").at(-1)!;
-    expect(row.split("\t")).toHaveLength(3);
+    expect(row.split("\t")).toHaveLength(4);
     expect(row).toContain("{{c1::pain}} for two days.<br>The exam is stable.");
   });
 });

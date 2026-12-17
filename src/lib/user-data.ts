@@ -88,7 +88,7 @@ export async function exportAcceptedForUser(userId: string, deckName: string, id
 
 export async function deleteAccountData(userId: string, idToken: string) {
   const user = userRef(userId, idToken);
-  for (const collectionId of ["sources", "cards", "goldExamples", "ruleSets", "settings"] as const) {
+  for (const collectionId of ["sources", "cards", "goldExamples", "ruleSets", "settings", "decks"] as const) {
     const snapshot = await user.collection(collectionId).get();
     for (const doc of snapshot.docs) await doc.delete();
   }

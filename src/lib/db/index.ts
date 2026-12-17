@@ -42,6 +42,12 @@ export async function seedDatabase(userId: string, idToken: string) {
   const userRef = firestore.collection("users").doc(userId);
   await userRef.set({ id: userId, updatedAt: now }, { merge: true });
 
+  const inboxRef = userRef.collection("decks").doc("inbox");
+  const inbox = await inboxRef.get();
+  if (!inbox.exists) {
+    await inboxRef.set({ id:"inbox", userId, name:"Inbox", description:null, colour:"primary", isInbox:true, createdAt:now, updatedAt:now });
+  }
+
   const rulesRef = userRef.collection("ruleSets").doc("default");
   if (!(await rulesRef.get()).exists) {
     await rulesRef.set({ id: "default", name: "MDCG Stage 1 defaults", content: defaultRules, isActive: true, createdAt: now });

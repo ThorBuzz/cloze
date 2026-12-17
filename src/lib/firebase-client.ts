@@ -33,6 +33,12 @@ export async function ensureUserData(user: User) {
     });
   }
 
+  const inboxRef = doc(firestore, "users", user.uid, "decks", "inbox");
+  if (!(await getDoc(inboxRef)).exists()) {
+    const now = new Date().toISOString();
+    await setDoc(inboxRef, { id:"inbox", userId:user.uid, name:"Inbox", description:null, colour:"primary", isInbox:true, createdAt:now, updatedAt:now });
+  }
+
   const settingsRef = doc(firestore, "users", user.uid, "settings", "main");
   if (!(await getDoc(settingsRef)).exists()) {
     await setDoc(settingsRef, {
