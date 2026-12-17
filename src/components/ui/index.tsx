@@ -20,7 +20,7 @@ export function Switch({ checked, onCheckedChange, label }: { checked: boolean; 
 export function Tabs({ items, value, onChange }: { items: Array<{ id: string; label: string }>; value: string; onChange: (id: string) => void }) {
   return <div className="cf-tabs" role="tablist">{items.map((item) => <button key={item.id} role="tab" aria-selected={value === item.id} className={value === item.id ? "active" : ""} onClick={() => onChange(item.id)}>{item.label}</button>)}</div>;
 }
-export function Chip({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "success" | "warning" | "danger" }) { return <span className={cn("cf-chip", `cf-chip-${tone}`)}>{children}</span>; }
+export function Chip({ children, tone = "neutral", active = false }: { children: ReactNode; tone?: "neutral" | "success" | "warning" | "danger"; active?: boolean }) { return <span className={cn("cf-chip", `cf-chip-${tone}`, active && "active")}>{children}</span>; }
 export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "success" | "warning" | "danger" }) { return <span className={cn("cf-badge", `cf-badge-${tone}`)}>{children}</span>; }
 export function Card({ children, className }: { children: ReactNode; className?: string }) { return <section className={cn("cf-card", className)}>{children}</section>; }
 export function Stat({ label, value, href }: { label: string; value: number | string; href?: string }) {

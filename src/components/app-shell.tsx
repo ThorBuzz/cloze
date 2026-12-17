@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { Logo, IconButton, Menu } from "@/components/ui";
 
@@ -12,6 +12,7 @@ const tabs = [
 
 export function AppShell({ children, title }: { children: React.ReactNode; title: string }) {
   const router = useRouter();
+  const pathname = usePathname();
   const session = authClient.useSession();
   const [menuOpen, setMenuOpen] = useState(false);
   const [dark, setDark] = useState(false);
@@ -26,7 +27,7 @@ export function AppShell({ children, title }: { children: React.ReactNode; title
   return <div className="app-shell">
     <aside className="app-sidebar">
       <Link className="app-brand" href="/home"><Logo /></Link>
-      <nav className="app-nav" aria-label="Primary navigation">{tabs.map(([label, href]) => <Link href={href} key={label}>{label}</Link>)}</nav>
+      <nav className="app-nav" aria-label="Primary navigation">{tabs.map(([label, href]) => <Link href={href} key={label} aria-current={pathname === href ? "page" : undefined}>{label}</Link>)}</nav>
       <div className="app-avatar-wrap"><button className="app-avatar" onClick={() => setMenuOpen((value) => !value)} aria-label="Open account menu">{name.slice(0, 1).toUpperCase()}</button>{menuOpen && <Menu items={[
         { label: "Train AI", onClick: () => router.push("/train") },
         { label: "Settings", onClick: () => router.push("/settings") },
@@ -39,6 +40,6 @@ export function AppShell({ children, title }: { children: React.ReactNode; title
       <header className="app-bar"><strong>{title}</strong><IconButton label="Toggle theme" onClick={toggleTheme}>{dark ? "☀" : "◐"}</IconButton></header>
       <div className="app-content">{children}</div>
     </main>
-    <nav className="app-tabs" aria-label="Primary navigation">{tabs.map(([label, href]) => <Link href={href} key={label}>{label}</Link>)}</nav>
+    <nav className="app-tabs" aria-label="Primary navigation">{tabs.map(([label, href]) => <Link href={href} key={label} aria-current={pathname === href ? "page" : undefined}>{label}</Link>)}</nav>
   </div>;
 }

@@ -18,7 +18,7 @@ for (const directory of scanRoots) await walk(directory);
 const checks = [
   [/#[0-9a-f]{3,8}\b/i, "raw hex colour"],
   [/\b(?:rgb|hsl)a?\s*\([^)]*\)/i, "hard-coded rgb/hsl colour"],
-  [/font-family\s*:/i, "font-family declaration"],
+  [/font-family\s*:\s*(?!\s*var\()[^;]+/i, "hard-coded font-family declaration"],
   [/border-radius\s*:\s*(?!var\()/i, "hard-coded border radius"],
   [/box-shadow\s*:\s*(?!var\()/i, "hard-coded box shadow"],
 ];
