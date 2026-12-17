@@ -1,6 +1,8 @@
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+
+const mocks = vi.hoisted(() => ({ generateCards: vi.fn() }));
 
 vi.mock("@/lib/session", () => ({
   getRequestSession: vi.fn().mockResolvedValue({ user: { id: "test-user" }, idToken: "test-token" }),
@@ -24,16 +26,7 @@ vi.mock("@/lib/llm", () => ({
   resolveCardGeneration: vi.fn(({ provider, model }: { provider?: "gemini" | "anthropic"; model?: string }) => ({
     provider: provider ?? "gemini",
     model: model ?? "gemini-3.5-flash-lite",
-    client: { generateCards: vi.fn().mockResolvedValue({ cards: [{
-      text: "Severe malaria causes {{c1::coma}}.",
-      extra: "- Supports diagnosis",
-      paper: "P2",
-      discipline: "Medicine",
-      tags: ["malaria"],
-      sourceQuote: "Severe malaria causes coma.",
-      needsVerification: false,
-      verificationReason: null,
-    }] }) },
+    client: { generateCards: mocks.generateCards },
   })),
 }));
 
@@ -44,6 +37,19 @@ beforeAll(async () => {
   vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
   const route = await import("./route");
   post = route.POST;
+});
+
+beforeEach(() => {
+  mocks.generateCards.mockReset().mockResolvedValue({ cards: [{
+    text: "Severe malaria causes {{c1::coma}}.",
+    extra: "- Supports diagnosis",
+    paper: "P2",
+    discipline: "Medicine",
+    tags: ["malaria"],
+    sourceQuote: "Severe malaria causes coma.",
+    needsVerification: false,
+    verificationReason: null,
+  }] });
 });
 
 describe("generate route providers", () => {
@@ -58,5 +64,16 @@ describe("generate route providers", () => {
     const body = await response.json() as { cards: Array<{ lintFlags: string[] }> };
     expect(body.cards).toHaveLength(1);
     expect(Array.isArray(body.cards[0].lintFlags)).toBe(true);
+  });
+
+  it("preserves Gemini 400 status and sanitized friendly error text", async () => {
+    mocks.generateCards.mockRejectedValue(new MockProviderError("Gemini couldn't process the request (400): Invalid JSON schema.", 400));
+    const response = await post(new Request("http://localhost:3000/api/generate", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text: "Severe malaria causes coma with metabolic acidosis and altered consciousness." }),
+    }));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "Gemini couldn't process the request (400): Invalid JSON schema." });
   });
 });

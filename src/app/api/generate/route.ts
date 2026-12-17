@@ -136,11 +136,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ cards: createdCards, sourceId, systemPrompt, injectedExamples: selectedExamples });
     } catch (error) {
       if (error instanceof ProviderError) {
-        if (error.status === 429) {
-          return NextResponse.json({ error: "Generation limit reached, try again later" }, { status: 429 });
-        }
-        if (error.status === 403) {
-          return NextResponse.json({ error: "The server's Gemini key is not valid or its project is restricted" }, { status: 403 });
+        if (error.status && error.status >= 400 && error.status < 500) {
+          return NextResponse.json({ error: error.message }, { status: error.status });
         }
         if (/malformed JSON/i.test(error.message) && attempt === 0) {
           lastError = error.message;

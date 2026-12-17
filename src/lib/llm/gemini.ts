@@ -7,6 +7,82 @@ export class ProviderError extends Error {
   }
 }
 
+type GeminiErrorResponse = {
+  error?: {
+    code?: number;
+    status?: string;
+    message?: string;
+    details?: unknown[];
+  };
+};
+
+function firstSentence(message: string) {
+  return message.split(/(?<=[.!?])\s+/u, 1)[0]?.trim() ?? "";
+}
+
+function sanitizeGeminiMessage(message: string, apiKey: string, sensitiveText: string[]) {
+  let sanitized = message
+    .replace(/AIza[0-9A-Za-z_-]{20,}/g, "[redacted]")
+    .replace(/Bearer\s+\S+/gi, "Bearer [redacted]");
+  for (const secret of [apiKey, ...sensitiveText].filter(Boolean).sort((a, b) => b.length - a.length)) {
+    sanitized = sanitized.replaceAll(secret, "[redacted]");
+  }
+  const promptTokens = new Set(
+    sensitiveText.flatMap((text) => text.match(/[\p{L}\p{N}_-]{2,}/gu) ?? []).map((token) => token.toLowerCase()),
+  );
+  if (promptTokens.size) {
+    sanitized = sanitized.replace(/[\p{L}\p{N}_-]{2,}/gu, (token) =>
+      promptTokens.has(token.toLowerCase()) ? "[redacted]" : token,
+    );
+  }
+  return sanitized.replace(/[\r\n\t]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function summarizeGeminiDetails(details: unknown, apiKey: string, sensitiveText: string[]) {
+  if (!Array.isArray(details)) return [];
+  return details.map((detail) => {
+    if (!detail || typeof detail !== "object") return {};
+    const record = detail as Record<string, unknown>;
+    const summary: Record<string, unknown> = {};
+    for (const key of ["@type", "reason", "domain"] as const) {
+      if (typeof record[key] === "string") {
+        summary[key] = sanitizeGeminiMessage(record[key], apiKey, sensitiveText);
+      }
+    }
+    if (Array.isArray(record.fieldViolations)) {
+      summary.fields = record.fieldViolations.flatMap((violation) => {
+        if (!violation || typeof violation !== "object") return [];
+        const field = (violation as Record<string, unknown>).field;
+        return typeof field === "string" ? [sanitizeGeminiMessage(field, apiKey, sensitiveText)] : [];
+      });
+    }
+    return summary;
+  });
+}
+
+async function geminiError(response: Response, apiKey: string, sensitiveText: string[], operation: string) {
+  let envelope: GeminiErrorResponse = {};
+  try {
+    envelope = await response.json() as GeminiErrorResponse;
+  } catch {
+    // Keep an unreadable provider body out of logs and user-visible errors.
+  }
+  const error = envelope.error;
+  const rawMessage = typeof error?.message === "string" ? error.message : "The request was rejected.";
+  const message = sanitizeGeminiMessage(rawMessage, apiKey, sensitiveText);
+  const shortMessage = firstSentence(message) || "The request was rejected.";
+  const details = summarizeGeminiDetails(error?.details, apiKey, sensitiveText);
+  console.error("Gemini API request failed", {
+    operation,
+    httpStatus: response.status,
+    apiStatus: typeof error?.status === "string" ? error.status : undefined,
+    apiCode: typeof error?.code === "number" ? error.code : undefined,
+    message: shortMessage,
+    details,
+  });
+  return new ProviderError(`Gemini couldn't process the request (${response.status}): ${shortMessage}`, response.status);
+}
+
 const geminiCardSchema = {
   type: "object",
   properties: {
@@ -17,14 +93,14 @@ const geminiCardSchema = {
         properties: {
           text: { type: "string" },
           extra: { type: "string" },
-          paper: { type: "string", enum: ["P1", "P2"] },
-          discipline: { type: "string", enum: ["Medicine", "Surgery", "OG", "Paeds", "CommunityHealth", "BasicScience"] },
+          paper: { type: "string" },
+          discipline: { type: "string" },
           tags: { type: "array", items: { type: "string" } },
           sourceQuote: { type: "string" },
           needsVerification: { type: "boolean" },
-          verificationReason: { type: ["string", "null"] },
+          verificationReason: { type: "string" },
         },
-        required: ["text", "extra", "paper", "discipline", "tags", "sourceQuote", "needsVerification", "verificationReason"],
+        required: ["text", "extra", "paper", "discipline", "tags", "sourceQuote", "needsVerification"],
       },
     },
   },
@@ -47,15 +123,13 @@ export function createGeminiProvider(apiKey: string): CardGenerationProvider & T
           contents: [{ role: "user", parts: [{ text: `SOURCE MATERIAL\n${sourceText}` }] }],
           generationConfig: {
             responseMimeType: "application/json",
-            responseSchema: geminiCardSchema,
+            responseJsonSchema: geminiCardSchema,
           },
         }),
       });
 
       if (!response.ok) {
-        if (response.status === 429) throw new ProviderError("Generation limit reached, try again later", 429);
-        if (response.status === 401 || response.status === 403) throw new ProviderError("The server's Gemini key is not valid or its project is restricted", 403);
-        throw new ProviderError(`Gemini request failed (${response.status})`, response.status);
+        throw await geminiError(response, apiKey, [systemPrompt, sourceText], "generateCards");
       }
 
       const data = await response.json() as {
@@ -77,7 +151,17 @@ export function createGeminiProvider(apiKey: string): CardGenerationProvider & T
       if (!text) throw new ProviderError("Gemini returned an empty response", 502);
 
       try {
-        return JSON.parse(text);
+        const parsed = JSON.parse(text) as { cards?: Array<Record<string, unknown>> };
+        if (Array.isArray(parsed.cards)) {
+          return {
+            ...parsed,
+            cards: parsed.cards.map((card) => ({
+              ...card,
+              verificationReason: typeof card.verificationReason === "string" ? card.verificationReason : null,
+            })),
+          };
+        }
+        return parsed;
       } catch {
         throw new ProviderError("Gemini returned malformed JSON", 502);
       }
@@ -114,9 +198,7 @@ export function createGeminiProvider(apiKey: string): CardGenerationProvider & T
       });
 
       if (!response.ok) {
-        if (response.status === 429) throw new ProviderError("AI extraction is busy. Try again shortly.", 429);
-        if (response.status === 401 || response.status === 403) throw new ProviderError("AI extraction is unavailable because the server's Gemini project is restricted.", 403);
-        throw new ProviderError(`AI extraction failed (${response.status}).`, response.status);
+        throw await geminiError(response, apiKey, [prompt, ...images.map((image) => image.marker)], "extractText");
       }
 
       const data = await response.json() as {

@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  encodeCanvasWithinTarget, extractCacheKey, isScannedPage, makeImageBatches,
+  cleanPdfTextPages, encodeCanvasWithinTarget, extractCacheKey, isScannedPage, makeImageBatches,
   parsePageRange, prepareFile, readExtractCache, sha256File, writeExtractCache,
 } from "./client";
 import { EXTRACT_LIMITS } from "./config";
@@ -25,6 +25,20 @@ describe("client document preparation", () => {
     expect(isScannedPage("A".repeat(EXTRACT_LIMITS.scannedPageCharacterThreshold))).toBe(false);
     expect(parsePageRange("1-2, 4", 5)).toEqual([1, 2, 4]);
     expect(() => parsePageRange("", EXTRACT_LIMITS.maxPdfPagesPerRun + 1)).toThrow(/Select no more than 60/);
+  });
+
+  it("cleans PDF private-use characters and repeated headers, dates, and page numbers", () => {
+    const pages = Array.from({ length: 4 }, (_, index) =>
+      `Running title 2026\nDate: 17 December 2026\nUnique content ${index + 1}\nPage ${index + 1} of 4`,
+    );
+    pages[0] += "\nGlyphs: \uE000 \uF8FF \uFFFD";
+    const cleaned = cleanPdfTextPages(pages);
+    expect(cleaned.every((page) => !page.includes("Running title"))).toBe(true);
+    expect(cleaned.every((page) => !page.includes("Date:"))).toBe(true);
+    expect(cleaned.every((page) => !page.includes("Page "))).toBe(true);
+    expect(cleaned[0]).toContain("Unique content 1");
+    expect(cleaned[0]).toContain("Glyphs:");
+    expect(cleaned[0]).not.toMatch(/[\uE000-\uF8FF\uFFFD]/);
   });
 
   it("extracts Word text from a small DOCX fixture", async () => {

@@ -61,6 +61,62 @@ export function isScannedPage(text: string) {
   return text.trim().length < EXTRACT_LIMITS.scannedPageCharacterThreshold;
 }
 
+function normalizePdfLine(line: string) {
+  return line
+    .replace(/\bpage\s+\d+\b(?:\s*(?:of|\/)\s*\d+)?/gi, "<page>")
+    .replace(/\b\d+\s*(?:of|\/)\s*\d+\b/gi, "<page>")
+    .replace(/\b(?:\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}[/-]\d{1,2}[/-]\d{1,2}|\d{1,2}\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{4}|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2},?\s+\d{4})\b/gi, "<date>")
+    .replace(/\bdate\s*:.*$/i, "<date>")
+    .replace(/^\d+$/, "<page>")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s|•·\-–—]+|[\s|•·\-–—]+$/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+export function cleanPdfTextPages(pages: string[]) {
+  const linesByPage = pages.map((page) => page
+    .replace(/[\uE000-\uF8FF\uFFFD]/g, " ")
+    .replace(/[ \t]+/g, " ")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean));
+  const pageThreshold = Math.max(2, Math.ceil(pages.length / 2));
+  const pageCounts = new Map<string, number>();
+  for (const lines of linesByPage) {
+    const candidates = new Set([...lines.slice(0, 3), ...lines.slice(-3)].map(normalizePdfLine).filter(Boolean));
+    for (const candidate of candidates) pageCounts.set(candidate, (pageCounts.get(candidate) ?? 0) + 1);
+  }
+  const repeatedHeadersFooters = new Set(
+    [...pageCounts].filter(([, count]) => count >= pageThreshold).map(([line]) => line),
+  );
+  return linesByPage.map((lines) => lines
+    .filter((line) => !repeatedHeadersFooters.has(normalizePdfLine(line)))
+    .join("\n")
+    .trim());
+}
+
+function pdfPageText(items: Array<{ str: string; hasEOL?: boolean; transform?: number[] }>) {
+  const lines: string[] = [];
+  let current = "";
+  let previousY: number | undefined;
+  for (const item of items) {
+    const y = item.transform?.[5];
+    if (current && y !== undefined && previousY !== undefined && Math.abs(y - previousY) > 2) {
+      lines.push(current.trim());
+      current = "";
+    }
+    if (item.str) current += `${current && !/\s$/.test(current) ? " " : ""}${item.str}`;
+    if (item.hasEOL && current.trim()) {
+      lines.push(current.trim());
+      current = "";
+    }
+    previousY = y;
+  }
+  if (current.trim()) lines.push(current.trim());
+  return lines.join("\n");
+}
+
 export function parsePageRange(value: string, totalPages: number) {
   const range = value.trim();
   if (!range) {
@@ -295,14 +351,22 @@ async function preparePdf(file: File, pageRange?: string): Promise<PreparedDocum
   const document = await loadingTask.promise;
   try {
     const selectedPages = parsePageRange(pageRange ?? "", document.numPages);
+    const pageData = await Promise.all(selectedPages.map(async (pageNumber) => {
+      const page = await document.getPage(pageNumber);
+      const content = await page.getTextContent();
+      const items = content.items.flatMap((item) => "str" in item
+        ? [{ str: item.str, hasEOL: item.hasEOL, transform: item.transform }]
+        : []);
+      return { pageNumber, page, text: pdfPageText(items) };
+    }));
+    const cleanedText = cleanPdfTextPages(pageData.map((item) => item.text));
     const segments: PreparedSegment[] = [];
     const images: ExtractedImage[] = [];
     let textPages = 0;
     let scannedPages = 0;
-    for (const pageNumber of selectedPages) {
-      const page = await document.getPage(pageNumber);
-      const content = await page.getTextContent();
-      const text = content.items.map((item) => "str" in item ? item.str : "").join(" ").trim();
+    for (const [index, item] of pageData.entries()) {
+      const { pageNumber, page } = item;
+      const text = cleanedText[index];
       const marker = markerForPage(pageNumber);
       if (!isScannedPage(text)) {
         textPages++;
