@@ -49,3 +49,5 @@ next-env.d.ts
 .vinext/
 .cloudflare/
 .wrangler/
+cd d:\PROJECTS\cloze
+npx wrangler secret put GEMINI_API_KEY --name cloze
