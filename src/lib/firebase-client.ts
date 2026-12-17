@@ -1,6 +1,7 @@
 import { getApps, initializeApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
 import type { User } from "firebase/auth";
+import { defaultRules } from "@/lib/default-rules";
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "AIzaSyBIIizSlTQCGTPbESMa-HqY5idX7xEeVS8",
@@ -25,7 +26,7 @@ export async function ensureUserData(user: User) {
     await setDoc(rulesRef, {
       id: "default",
       name: "MDCG Stage 1 defaults",
-      content: "- Use only facts supported by the source text.\n- Keep cloze cards atomic and include the clinical pivot.\n- Set needsVerification=true for Ghana-specific dosing or protocol claims.",
+      content: defaultRules,
       isActive: true,
       createdAt: new Date().toISOString(),
     });

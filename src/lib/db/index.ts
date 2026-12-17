@@ -1,18 +1,29 @@
 import { randomUUID } from "node:crypto";
 import { firestoreForToken } from "@/lib/firestore-rest";
+import { defaultRules } from "@/lib/default-rules";
 
-export const defaultRules = `- Vignette-style thinking: facts live in clinical context. Keep the clinical trigger/pivot (timeline, lab threshold, drug exposure, exam finding, demographic) VISIBLE outside the cloze.
-- Multi-step chains: where relevant, split into sequential clozes (diagnosis -> mechanism -> enzyme/substrate -> next step) using c1, c2, c3.
-- Strict atomicity: each {{cN::...}} hides ONE testable unit, ideally <= 5-6 words. Never hide whole sentences.
-- Test mechanisms and next-best steps, not only disease names. Include directional arrows (↑/↓) as clozes where they are the point.
-- Pharmacology: never cloze a drug name in isolation. Bind it to indication, mechanism, key adverse effect, or contraindication.
-- Differentials: isolate the single distinguishing feature between look-alike conditions; produce paired cards.
-- Anti-buzzword: prefer descriptive findings over classic buzzwords where it adds reasoning value.
-- For each disease/topic where the source supports it, produce a Paper 1 angle (mechanism/basic/para-clinical) AND a Paper 2 angle (diagnosis/management/prevention).
-- Ghana/tropical context: prioritize local epidemiology, national protocols, community health/prevention, district-level decisions.
-- The extra field: 2-3 bullets covering why the answer fits, the main distractor/differential and how it would differ, and the underlying mechanism.
-- Only use facts supported by the source text. Put the supporting passage in sourceQuote. If a card relies on a Ghana-specific or guideline-specific claim (dosing, first-line choice, schedules), set needsVerification=true with a reason ("check against current Ghana STG"). Never invent guideline details. Never merge conflicting regimens into one answer.
-- Do not output patient names or identifiers.`;
+export { defaultRules };
+
+export type GenerationRules = { id: string; content: string; [key: string]: unknown };
+
+export async function ensureDefaultRules(userId: string, idToken: string): Promise<GenerationRules> {
+  const rulesRef = firestoreForToken(idToken).collection(`users/${userId}/ruleSets`).doc("default");
+  const rulesSnapshot = await rulesRef.get();
+  const stored = rulesSnapshot.data();
+  if (rulesSnapshot.exists && typeof stored?.content === "string" && stored.content.trim()) {
+    return { ...stored, id: rulesSnapshot.id, content: stored.content };
+  }
+
+  const defaults = {
+    id: "default",
+    name: "MDCG Stage 1 defaults",
+    content: defaultRules,
+    isActive: true,
+    createdAt: new Date().toISOString(),
+  };
+  await rulesRef.set(defaults, { merge: true });
+  return defaults;
+}
 
 const seededExamples = [
   {

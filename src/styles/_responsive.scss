@@ -5,6 +5,16 @@
   .decks-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .training-layout { grid-template-columns: 1fr; }
   .hero { grid-template-columns: minmax(0, 1fr) minmax(310px, 0.85fr); gap: 24px; }
+  .auth-page { padding: 18px; }
+  .auth-layout { gap: 24px; }
+  .auth-showcase { padding: 34px; }
+}
+
+@media (max-width: 900px) {
+  .auth-page { padding: 0; }
+  .auth-layout { width: min(560px, 100%); min-height: 100vh; grid-template-columns: 1fr; }
+  .auth-main { min-height: 100vh; padding: 24px clamp(20px, 6vw, 36px); }
+  .auth-showcase { display: none; }
 }
 
 @media (max-width: 760px) {
@@ -53,7 +63,7 @@
   .review-card { padding: 16px; }
   .review-card-actions { justify-content: flex-start; }
   .danger-footer { align-items: flex-start; flex-direction: column; }
-  .auth-page { padding: 18px 15px 13px; }
+  .auth-page { padding: 0; }
   .auth-promise { display: none; }
   .auth-card { align-self: center; padding: 24px 20px; }
   .welcome-page { padding: 18px 18px 14px; }
@@ -79,6 +89,8 @@
   .panel-footer { align-items: flex-start; flex-direction: column; }
   .panel-footer > .button { width: 100%; }
   .panel-footer > .text-button { min-height: 34px; }
+  .auth-main { padding: 20px 16px; }
+  .auth-card { padding: 24px 20px; }
   .complete-panel { padding: 35px 18px; }
   .complete-actions { width: 100%; flex-direction: column; }
   .complete-actions .button { width: 100%; }

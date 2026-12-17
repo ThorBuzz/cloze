@@ -3,7 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-route
 import { authClient } from "@/lib/auth-client";
 import { oldRouteRedirect } from "@/lib/routes";
 import { AppShell } from "@/components/AppShell";
-import { LoadingState } from "@/components/ui";
+import { ErrorMessage, LoadingState } from "@/components/ui";
 import { ForgotPasswordPage, SignInPage, SignUpPage, VerifyEmailPage } from "@/pages/AuthPages";
 
 const CreatePage = lazy(() => import("@/pages/CreatePage").then((module) => ({ default: module.CreatePage })));
@@ -27,8 +27,9 @@ function LegacyRedirect({ session }) {
 }
 
 function AppRoutes() {
-  const { data: session, isPending } = authClient.useSession();
+  const { data: session, isPending, error: sessionError } = authClient.useSession();
   if (isPending) return <div className="entry-loading"><LoadingState label="Opening ClozeForge" /></div>;
+  if (sessionError) return <div className="entry-loading"><ErrorMessage>{sessionError}</ErrorMessage></div>;
 
   const protectedPage = (title, page) => (
     <ProtectedPage session={session} title={title}>{page}</ProtectedPage>

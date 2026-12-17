@@ -5,6 +5,7 @@ import { GenerateRequestSchema, GeneratedCardsSchema } from "@/lib/schemas";
 import { lintCard } from "@/lib/cloze";
 import { getRequestSession } from "@/lib/session";
 import { generationRateLimiter } from "@/lib/rate-limit";
+import { ensureDefaultRules } from "@/lib/db";
 
 
 const blueprint = `Ghana MDCG Stage 1 is 200 single-best-answer MCQs. Paper 1 (100): basic and para-clinical sciences. Paper 2 (100): Internal Medicine, Surgery, Obstetrics & Gynaecology, Paediatrics, Community Health. Audience: graduating Ghanaian medical student ready for housemanship. Prioritize Ghanaian/tropical disease context, prevention, rural-to-teaching-hospital decisions, and safe pharmacology. Use USMLE-style single-best-answer reasoning as the design model.`;
@@ -54,10 +55,7 @@ export async function POST(request: Request) {
   }
 
   const firestore = firestoreForToken(session.idToken);
-  const rulesRef = firestore.collection(`users/${userId}/ruleSets`).doc("default");
-  const activeRulesSnap = await rulesRef.get();
-  const activeRules = activeRulesSnap.exists ? { id: activeRulesSnap.id, ...(activeRulesSnap.data() as { content: string }) } : null;
-  if (!activeRules) return Response.json({ error: "Generation rules are not configured for this account." }, { status: 500 });
+  const activeRules = await ensureDefaultRules(userId, session.idToken);
   const goldSnapshot = await firestore.collection(`users/${userId}/goldExamples`).get();
   type GoldRecord = { id: string; inputSnippet: string; cardText: string; cardExtra: string; note: string; createdAt?: string };
   const examples = goldSnapshot.docs.map((doc) => ({ id: doc.id, ...(doc.data() as Omit<GoldRecord, "id">) })).sort((left, right) => String(right.createdAt ?? "").localeCompare(String(left.createdAt ?? ""))) as GoldRecord[];

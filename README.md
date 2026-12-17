@@ -9,6 +9,8 @@ ClozeForge turns medical study material into source-backed cloze cards for Ghana
 - Firebase Authentication and Cloud Firestore
 - Cloudflare Worker API with Gemini and Anthropic generation providers
 
+Sign-in is limited to the current browser tab session. Closing the tab ends the session, so you will need to sign in again when you return.
+
 The app is kept intentionally small: `src/components` contains reusable interface pieces, `src/pages` contains screens, `src/backend` contains Worker routes, and `src/lib` holds shared Firebase, extraction, and card utilities.
 
 ## Run locally

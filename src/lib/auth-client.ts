@@ -1,6 +1,17 @@
 import { useEffect, useState } from "react";
-import { GoogleAuthProvider, createUserWithEmailAndPassword, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, signOut, updateProfile, type User } from "firebase/auth";
+import { browserSessionPersistence, GoogleAuthProvider, createUserWithEmailAndPassword, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail, setPersistence, signInWithEmailAndPassword, signInWithPopup, signOut, updateProfile, type User } from "firebase/auth";
 import { ensureUserData, firebaseAuth } from "@/lib/firebase-client";
+
+let persistenceSetup: Promise<void> | undefined;
+
+function configureSessionPersistence() {
+  persistenceSetup ??= setPersistence(firebaseAuth, browserSessionPersistence);
+  return persistenceSetup;
+}
+
+function authErrorMessage(error: unknown) {
+  return error instanceof Error ? error.message : "Could not initialize your sign-in session.";
+}
 
 export async function authenticatedFetch(input: RequestInfo | URL, init: RequestInit = {}) {
   const user = firebaseAuth.currentUser;
@@ -13,16 +24,17 @@ export async function authenticatedFetch(input: RequestInfo | URL, init: Request
 
 export const authClient = {
   signUp: { email: async ({ name, email, password }: { name: string; email: string; password: string }) => {
-    try { const credential = await createUserWithEmailAndPassword(firebaseAuth, email, password); await updateProfile(credential.user, { displayName: name }); await ensureUserData(credential.user); return { data: { user: credential.user }, error: null }; }
+    try { await configureSessionPersistence(); const credential = await createUserWithEmailAndPassword(firebaseAuth, email, password); await updateProfile(credential.user, { displayName: name }); await ensureUserData(credential.user); return { data: { user: credential.user }, error: null }; }
     catch (error) { return { data: null, error: { message: error instanceof Error ? error.message : "Could not create your account." } }; }
   } },
   signIn: {
     email: async ({ email, password }: { email: string; password: string }) => {
-      try { const credential = await signInWithEmailAndPassword(firebaseAuth, email, password); await ensureUserData(credential.user); return { data: { user: credential.user }, error: null }; }
+      try { await configureSessionPersistence(); const credential = await signInWithEmailAndPassword(firebaseAuth, email, password); await ensureUserData(credential.user); return { data: { user: credential.user }, error: null }; }
       catch (error) { return { data: null, error: { message: error instanceof Error ? error.message : "Email or password is incorrect." } }; }
     },
     google: async () => {
       try {
+        await configureSessionPersistence();
         const provider = new GoogleAuthProvider();
         provider.setCustomParameters({ prompt: "select_account" });
         const credential = await signInWithPopup(firebaseAuth, provider);
@@ -50,7 +62,36 @@ export const authClient = {
   useSession: () => {
     const [user, setUser] = useState<User | null>(null);
     const [loading, setLoading] = useState(true);
-    useEffect(() => onAuthStateChanged(firebaseAuth, (nextUser) => { setUser(nextUser); setLoading(false); }), []);
-    return { data: loading || !user ? null : { user: { id: user.uid, name: user.displayName, email: user.email } }, isPending: loading };
+    const [error, setError] = useState("");
+    useEffect(() => {
+      let active = true;
+      let unsubscribe: (() => void) | undefined;
+      void configureSessionPersistence().then(() => {
+        if (!active) return;
+        unsubscribe = onAuthStateChanged(
+          firebaseAuth,
+          (nextUser) => {
+            if (!active) return;
+            setUser(nextUser);
+            setError("");
+            setLoading(false);
+          },
+          (cause) => {
+            if (!active) return;
+            setError(authErrorMessage(cause));
+            setLoading(false);
+          },
+        );
+      }).catch((cause: unknown) => {
+        if (!active) return;
+        setError(authErrorMessage(cause));
+        setLoading(false);
+      });
+      return () => {
+        active = false;
+        unsubscribe?.();
+      };
+    }, []);
+    return { data: loading || !user ? null : { user: { id: user.uid, name: user.displayName, email: user.email } }, isPending: loading, error };
   },
 };

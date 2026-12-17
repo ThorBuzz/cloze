@@ -1,29 +1,60 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowRight, CheckCircle2, Mail, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, Mail, Sparkles } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { Button, ErrorMessage, Field } from "@/components/ui";
 
 function AuthFrame({ eyebrow, title, description, children, footer }) {
   return (
     <main className="auth-page">
-      <div className="auth-topline">
-        <Link className="brand" to="/">
-          <span className="brand-mark">C</span><span>ClozeForge</span>
-        </Link>
-        <span className="auth-promise">Built for focused study</span>
-      </div>
-      <section className="auth-card">
-        <div className="auth-heading">
-          <span className="auth-icon"><Sparkles size={18} aria-hidden="true" /></span>
-          <p className="eyebrow">{eyebrow}</p>
-          <h1>{title}</h1>
-          <p>{description}</p>
+      <div className="auth-layout">
+        <div className="auth-main">
+          <div className="auth-topline">
+            <Link className="brand" to="/">
+              <span className="brand-mark">C</span><span>ClozeForge</span>
+            </Link>
+            <span className="auth-promise">Built for focused study</span>
+          </div>
+          <section className="auth-card">
+            <div className="auth-heading">
+              <span className="auth-icon"><Sparkles size={18} aria-hidden="true" /></span>
+              <p className="eyebrow">{eyebrow}</p>
+              <h1>{title}</h1>
+              <p>{description}</p>
+            </div>
+            {children}
+            {footer && <div className="auth-footer">{footer}</div>}
+          </section>
+          <p className="auth-privacy">Your learning materials stay in your account.</p>
         </div>
-        {children}
-        {footer && <div className="auth-footer">{footer}</div>}
-      </section>
-      <p className="auth-privacy">Your learning materials stay in your account.</p>
+        <aside className="auth-showcase" aria-label="ClozeForge study preview">
+          <div className="auth-showcase-top">
+            <span className="auth-showcase-label"><span className="auth-status-dot" /> SOURCE-LED STUDY</span>
+            <span className="auth-showcase-index">01 <span>/ 04</span></span>
+          </div>
+          <div className="auth-showcase-copy">
+            <p className="auth-showcase-eyebrow">MADE FOR ACTIVE RECALL</p>
+            <h2>Make your notes<br />work harder.</h2>
+            <p>Turn trusted material into focused cloze cards, then make every review count.</p>
+          </div>
+          <div className="auth-study-card">
+            <div className="auth-study-card-top">
+              <span className="auth-study-tag">STUDY SAMPLE</span>
+              <span className="auth-study-count">08 <span>/ 24</span></span>
+            </div>
+            <p className="auth-study-prompt">A strong cloze card tests</p>
+            <p className="auth-study-answer"><mark>one clear idea at a time</mark>.</p>
+            <div className="auth-study-card-bottom">
+              <span className="auth-study-status"><Check size={14} aria-hidden="true" /> Ready to review</span>
+              <span className="auth-study-progress" aria-hidden="true"><i /></span>
+            </div>
+          </div>
+          <div className="auth-showcase-bottom">
+            <span>Built for MDCG Stage 1</span>
+            <span><BookOpen size={15} aria-hidden="true" /> Source-backed cards</span>
+          </div>
+        </aside>
+      </div>
     </main>
   );
 }
@@ -60,7 +91,7 @@ export function SignInPage() {
     <AuthFrame
       eyebrow="Welcome back"
       title="Sign in to your workspace"
-      description="Pick up where you left off and keep your study materials in one place."
+      description="Sign-in lasts for this browser tab. Close it and you’ll need to sign in again next time."
       footer={<>New to ClozeForge? <Link to="/sign-up">Create an account <ArrowRight size={14} /></Link></>}
     >
       <ErrorMessage>{error}</ErrorMessage>
