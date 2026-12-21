@@ -9,6 +9,7 @@ import {
   Pencil,
   ShieldCheck,
   Star,
+  Trash2,
   X,
 } from "lucide-react";
 import { api, downloadTextFile, workspacePayload } from "@/components/api";
@@ -16,15 +17,15 @@ import { exportAnki } from "@/lib/export";
 import { Button, EmptyState, ErrorMessage, LoadingState, PageHeader, Surface, TextAreaField } from "@/components/ui";
 
 const filters = [
-  { value: "draft", label: "Needs review" },
-  { value: "accepted", label: "Accepted" },
-  { value: "rejected", label: "Rejected" },
   { value: "all", label: "All cards" },
+  { value: "accepted", label: "Saved" },
+  { value: "draft", label: "Needs review" },
+  { value: "rejected", label: "Rejected" },
 ];
 
 export function ReviewPage() {
   const [params, setParams] = useSearchParams();
-  const filter = params.get("status") || "draft";
+  const filter = params.get("status") || "all";
   const sourceId = params.get("sourceId");
   const deckId = params.get("deckId") || params.get("deck");
   const [workspace, setWorkspace] = useState(null);
@@ -49,7 +50,7 @@ export function ReviewPage() {
       setWorkspace(nextWorkspace);
       setSettings(nextSettings);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load cards for review.");
+      setError(cause instanceof Error ? cause.message : "Could not load your cards.");
     } finally {
       setLoading(false);
     }
@@ -67,14 +68,6 @@ export function ReviewPage() {
     );
   }, [deckId, filter, sourceId, workspace]);
   const activeCard = cards.find((card) => card.id === activeCardId) || cards[0];
-  const reviewProgress = useMemo(() => {
-    const allCards = (workspace?.cards ?? []).filter((card) =>
-      (!sourceId || card.sourceId === sourceId)
-        && (!deckId || (card.deckId || "inbox") === deckId),
-    );
-    const reviewed = allCards.filter((card) => card.status === "accepted" || card.status === "rejected").length;
-    return { reviewed, total: allCards.length };
-  }, [deckId, sourceId, workspace]);
 
   const persistCards = useCallback(async (nextCards, message) => {
     if (!workspace) return;
@@ -131,6 +124,26 @@ export function ReviewPage() {
     }
   }, []);
 
+  async function deleteCard(card) {
+    if (!window.confirm("Delete this card permanently? This cannot be undone.")) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await api(`/api/cards/${encodeURIComponent(card.id)}`, { method: "DELETE" });
+      setWorkspace((current) => current
+        ? { ...current, cards: current.cards.filter((item) => item.id !== card.id) }
+        : current);
+      setActiveCardId((current) => current === card.id ? "" : current);
+      setEditingId((current) => current === card.id ? "" : current);
+      setNotice("Card deleted.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not delete this card.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function exportAccepted() {
     const accepted = cards.filter((card) => card.status === "accepted");
     if (!accepted.length) return;
@@ -139,7 +152,7 @@ export function ReviewPage() {
     try {
       await api("/api/export", { method: "POST", body: JSON.stringify({ cardIds: accepted.map((card) => card.id) }) });
       downloadTextFile("clozeforge-anki.txt", exportAnki(accepted, settings?.deckName || "ClozeForge"));
-      setNotice(`${accepted.length} accepted ${accepted.length === 1 ? "card" : "cards"} exported.`);
+      setNotice(`${accepted.length} saved ${accepted.length === 1 ? "card" : "cards"} exported.`);
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not export these cards.");
@@ -157,8 +170,8 @@ export function ReviewPage() {
       const key = event.key.toLowerCase();
       if (key === "a" && activeCard.status !== "accepted") {
         event.preventDefault();
-        updateCard(activeCard.id, { status: "accepted" }, "Card accepted.");
-      } else if (key === "r" && activeCard.status !== "rejected") {
+        updateCard(activeCard.id, { status: "accepted" }, "Card saved.");
+      } else if (key === "r" && activeCard.status === "draft") {
         event.preventDefault();
         updateCard(activeCard.id, { status: "rejected" }, "Card rejected.");
       } else if (key === "e") {
@@ -184,17 +197,11 @@ export function ReviewPage() {
   return (
     <>
       <PageHeader
-        title="Review your cards"
-        description="Make a quick pass for clarity, accuracy, and useful context."
-        actions={<Button variant="secondary" onClick={exportAccepted} disabled={busy || !cards.some((card) => card.status === "accepted")}><ArrowDownToLine size={16} /> Export accepted</Button>}
+        title="Manage your cards"
+        description="Browse saved cards, edit them, or delete anything you don't want."
+        actions={<Button variant="secondary" onClick={exportAccepted} disabled={busy || !cards.some((card) => card.status === "accepted")}><ArrowDownToLine size={16} /> Export saved cards</Button>}
       />
       {(sourceId || deckId) && <button className="text-button source-clear" onClick={() => setParams((current) => { const next = new URLSearchParams(current); next.delete("sourceId"); next.delete("deckId"); next.delete("deck"); return next; })}><X size={14} /> Clear {sourceId ? "source" : "deck"} filter</button>}
-      {reviewProgress.total > 0 && (
-        <div className="review-progress">
-          <div className="review-progress-label"><span>Review progress</span><strong>{reviewProgress.reviewed} of {reviewProgress.total} cards checked</strong></div>
-          <progress className="review-progress-track" aria-label="Review progress" value={reviewProgress.reviewed} max={reviewProgress.total} />
-        </div>
-      )}
       {filter === "draft" && cards.length > 0 && <p className="keyboard-hint">Shortcuts: <kbd>A</kbd> accept · <kbd>R</kbd> reject · <kbd>E</kbd> edit · <kbd>S</kbd> save example · <kbd>J</kbd>/<kbd>K</kbd> navigate</p>}
       <div className="filter-tabs" role="tablist" aria-label="Filter cards by status">
         {filters.map((item) => (
@@ -249,8 +256,10 @@ export function ReviewPage() {
                 <div className="review-card-actions">
                   <Button size="small" variant="ghost" onClick={() => void saveExample(card)} disabled={busy}><Star size={15} /> Save example</Button>
                   {card.needsVerification && !card.verifiedAt && <Button size="small" variant="ghost" onClick={() => updateCard(card.id, { verifiedAt: new Date().toISOString() }, "Card marked as verified.")} disabled={busy}><ShieldCheck size={15} /> Mark verified</Button>}
-                  {card.status !== "rejected" && <Button size="small" variant="ghost" onClick={() => updateCard(card.id, { status: "rejected" }, "Card rejected.")} disabled={busy}><CircleX size={15} /> Reject</Button>}
-                  {card.status !== "accepted" && <Button size="small" onClick={() => updateCard(card.id, { status: "accepted" }, "Card accepted.")} disabled={busy}><Check size={15} /> Accept</Button>}
+                  {card.status === "draft" && <Button size="small" variant="ghost" onClick={() => updateCard(card.id, { status: "rejected" }, "Card rejected.")} disabled={busy}><CircleX size={15} /> Reject</Button>}
+                  {card.status === "draft" && <Button size="small" onClick={() => updateCard(card.id, { status: "accepted" }, "Card saved.")} disabled={busy}><Check size={15} /> Save card</Button>}
+                  {card.status === "rejected" && <Button size="small" onClick={() => updateCard(card.id, { status: "accepted" }, "Card restored to your saved cards.")} disabled={busy}><Check size={15} /> Restore</Button>}
+                  <Button size="small" variant="danger" onClick={() => void deleteCard(card)} disabled={busy}><Trash2 size={15} /> Delete</Button>
                 </div>
               </Surface>
             );
@@ -260,8 +269,8 @@ export function ReviewPage() {
         <Surface>
           <EmptyState
             icon={FileText}
-            title={filter === "draft" ? "All caught up" : "No cards in this view"}
-            detail={filter === "draft" ? "New cards will appear here when you create a set." : "Try another status filter or create some cards first."}
+            title={filter === "draft" ? "No cards need review" : "No cards in this view"}
+            detail={filter === "draft" ? "New cards are saved directly to your selected deck." : "Try another status filter or create some cards first."}
           />
         </Surface>
       )}
@@ -270,5 +279,5 @@ export function ReviewPage() {
 }
 
 function statusLabel(status) {
-  return status === "draft" ? "Needs review" : status === "accepted" ? "Accepted" : "Rejected";
+  return status === "draft" ? "Needs review" : status === "accepted" ? "Saved" : "Rejected";
 }

@@ -73,12 +73,35 @@ describe("generate route providers", () => {
     }));
 
     expect(response.status).toBe(200);
-    const body = await response.json() as { cards: Array<{ lintFlags: string[] }> };
+    const body = await response.json() as { cards: Array<{ lintFlags: string[]; status: string; deckId: string }> };
     expect(body.cards).toHaveLength(1);
     expect(Array.isArray(body.cards[0].lintFlags)).toBe(true);
+    expect(body.cards[0]).toMatchObject({ status: "accepted", deckId: "inbox" });
   });
 
   it("preserves the full saved source when generating cards from a selected excerpt", async () => {
+    const response = await post(new Request("http://localhost:3000/api/generate", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        sourceId: "source-1",
+        deckId: "deck-1",
+        text: "A selected excerpt from the original lecture that is long enough to make source-backed cards.",
+      }),
+    }));
+
+    expect(response.status).toBe(200);
+    expect(mocks.sourceWrites).toContainEqual(expect.objectContaining({
+      id: "source-1",
+      rawText: "The complete lecture source remains unchanged when cards use a selected excerpt.",
+    }));
+    expect(mocks.sourceWrites).toContainEqual(expect.objectContaining({
+      deckId: "deck-1",
+      status: "accepted",
+    }));
+  });
+
+  it("saves follow-up cards to the source's deck when no deck is selected", async () => {
     const response = await post(new Request("http://localhost:3000/api/generate", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -89,10 +112,8 @@ describe("generate route providers", () => {
     }));
 
     expect(response.status).toBe(200);
-    expect(mocks.sourceWrites).toContainEqual(expect.objectContaining({
-      id: "source-1",
-      rawText: "The complete lecture source remains unchanged when cards use a selected excerpt.",
-    }));
+    const body = await response.json() as { cards: Array<{ deckId: string; status: string }> };
+    expect(body.cards[0]).toMatchObject({ deckId: "deck-1", status: "accepted" });
   });
 
   it("preserves Gemini 400 status and sanitized friendly error text", async () => {

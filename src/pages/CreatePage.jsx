@@ -53,7 +53,7 @@ export function CreatePage() {
       setDeckId(nextDecks.find((deck) => deck.isInbox)?.id || nextDecks[0]?.id || "");
       setModel(nextSettings?.model || "gemini-3.5-flash-lite");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load the card creator.");
+      setError(cause instanceof Error ? cause.message : "Could not prepare your study workspace.");
     } finally {
       setLoading(false);
     }
@@ -68,6 +68,8 @@ export function CreatePage() {
       || (includeSlideImages && /\.pptx$/i.test(file.name)),
   );
   const stepIndex = STEPS.findIndex((item) => item.id === step);
+  const selectedDeck = decks.find((deck) => deck.id === deckId);
+  const selectedDeckId = selectedDeck?.id || "inbox";
 
   function assignFiles(selected) {
     setError("");
@@ -224,13 +226,13 @@ export function CreatePage() {
     }
   }
 
-  if (loading) return <LoadingState label="Preparing your card creator" />;
+  if (loading) return <LoadingState label="Preparing your study workspace" />;
 
   return (
     <>
       <PageHeader
-        title="Create cards from trusted material."
-        description="Add notes, choose a deck, and generate a draft you can review."
+        title="Create a study session from your source."
+        description="Add notes once, then make a study guide or focused cloze cards from the same material."
       />
       {error && <ErrorMessage onRetry={load}>{error}</ErrorMessage>}
       {settings && !settings.privacyBannerDismissed && (
@@ -304,7 +306,7 @@ export function CreatePage() {
       {step === "options" && (
         <Surface className="creation-panel">
           <div className="section-heading">
-            <div><h2>Set up your card set</h2><p>Choose a name, deck, and model before generating.</p></div>
+            <div><h2>Choose how you want to study</h2><p>Start with a source-grounded study guide, or make cloze cards directly.</p></div>
             <Button variant="ghost" onClick={() => setStep("source")}><ArrowLeft size={15} /> Edit source</Button>
           </div>
           <div className="generation-layout">
@@ -327,7 +329,7 @@ export function CreatePage() {
                 </select>
                 <span className="field-hint">Your account’s configured provider must have a server API key.</span>
               </label>
-              <p className="generation-tip">Cards stay as drafts until you review and accept them.</p>
+              <p className="generation-tip">Study guides keep key points linked to your source. Cards are saved directly to this deck, and you can delete any you don't want.</p>
             </div>
             <div className="source-preview">
               <h3>{title || files[0]?.name.replace(/\.[^.]+$/, "") || "Study notes"}</h3>
@@ -339,8 +341,8 @@ export function CreatePage() {
           <div className="panel-footer">
             <button type="button" className="text-button" onClick={() => setStep("source")}><ArrowLeft size={15} /> Back to source</button>
             <div className="create-output-actions">
-              <Button variant="secondary" onClick={generateStudyGuide} loading={busy}>Create study guide</Button>
-              <Button onClick={generateCards} loading={busy}>Generate cards</Button>
+              <Button onClick={generateStudyGuide} loading={busy}>Create study guide</Button>
+              <Button variant="secondary" onClick={generateCards} loading={busy}>Generate cloze cards</Button>
             </div>
           </div>
         </Surface>
@@ -348,11 +350,12 @@ export function CreatePage() {
 
       {step === "complete" && (
         <Surface className="complete-panel">
-          <h2>{result?.cards?.length ?? 0} cards are ready for review.</h2>
-          <p>Check the cloze, source quotes, and any verification notes before accepting your cards.</p>
+          <h2>{result?.cards?.length ?? 0} {result?.cards?.length === 1 ? "card" : "cards"} saved to {selectedDeck?.name || "your deck"}.</h2>
+          <p>Your cards are ready to use. Edit or delete anything you don't want.</p>
           <div className="complete-actions">
-            <Button onClick={() => navigate(`/review?sourceId=${encodeURIComponent(result?.sourceId || "")}`)}>Review cards</Button>
-            <Button variant="secondary" onClick={() => { setStep("source"); setText(""); setTitle(""); setFiles([]); setResult(null); }}>Create another set</Button>
+            <Button onClick={() => navigate(`/review?sourceId=${encodeURIComponent(result?.sourceId || "")}&status=all`)}>Manage saved cards</Button>
+            <Button as={Link} to={`/decks/${encodeURIComponent(selectedDeckId)}`} variant="secondary">Open deck</Button>
+            <Button variant="ghost" onClick={() => { setStep("source"); setText(""); setTitle(""); setFiles([]); setResult(null); }}>Create another set</Button>
           </div>
           <Link className="subtle-link" to="/train?tab=inspector">View the generation prompt</Link>
         </Surface>

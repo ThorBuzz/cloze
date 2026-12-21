@@ -66,7 +66,7 @@ export function SettingsPage() {
     try {
       await api("/api/export", { method: "POST", body: JSON.stringify({ cardIds: acceptedCards.map((card) => card.id) }) });
       downloadTextFile("clozeforge-anki.txt", exportAnki(acceptedCards, settings?.deckName || "ClozeForge"));
-      setNotice(`${acceptedCards.length} accepted cards exported.`);
+      setNotice(`${acceptedCards.length} saved cards exported.`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not export your cards.");
     } finally {
@@ -138,8 +138,8 @@ export function SettingsPage() {
         </Surface>
 
         <Surface>
-          <div className="section-heading"><div><h2>Export accepted cards</h2><p>Download a tab-separated file ready to import into Anki.</p></div></div>
-          <div className="export-summary"><strong>{acceptedCards.length}</strong><span>accepted {acceptedCards.length === 1 ? "card" : "cards"} ready to export</span></div>
+          <div className="section-heading"><div><h2>Export saved cards</h2><p>Download a tab-separated file ready to import into Anki.</p></div></div>
+          <div className="export-summary"><strong>{acceptedCards.length}</strong><span>saved {acceptedCards.length === 1 ? "card" : "cards"} ready to export</span></div>
           <Button type="button" variant="secondary" onClick={exportCards} disabled={!acceptedCards.length || saving}><ArrowDownToLine size={16} /> Download Anki file</Button>
         </Surface>
 

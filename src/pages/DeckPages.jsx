@@ -126,7 +126,7 @@ export function DecksPage() {
                   <strong>{source.title}</strong>
                   <small>{sourceCounts.get(source.id) ?? 0} cards · {deckNames.get(source.deckId || "inbox") || "Inbox"} · {formatDate(source.createdAt)}</small>
                 </div>
-                <Link to={`/review?sourceId=${encodeURIComponent(source.id)}`} className="source-manager-action">Review</Link>
+                <Link to={`/review?sourceId=${encodeURIComponent(source.id)}&status=all`} className="source-manager-action">Manage cards</Link>
                 <Link to={`/study-guide/${encodeURIComponent(source.id)}`} className="source-manager-action">Study guide</Link>
                 <button className="icon-button icon-button--danger" aria-label={`Delete ${source.title}`} onClick={() => void deleteSource(source)}><Trash2 size={15} /></button>
               </article>
@@ -142,8 +142,8 @@ export function DecksPage() {
             {cards.map((card) => (
               <article className="all-cards-item" key={card.id}>
                 <div className="all-cards-copy"><p>{card.text}</p><small>{sourceNames.get(card.sourceId) || "Source unavailable"} · {deckNames.get(card.deckId || "inbox") || "Inbox"}</small></div>
-                <span className={`status-pill status-pill--${card.status}`}>{card.status === "draft" ? "Needs review" : card.status}</span>
-                <Link to={`/review?deckId=${encodeURIComponent(card.deckId || "inbox")}`} className="source-manager-action">Review</Link>
+                <span className={`status-pill status-pill--${card.status}`}>{card.status === "draft" ? "Needs review" : card.status === "accepted" ? "Saved" : "Rejected"}</span>
+                <Link to={`/review?deckId=${encodeURIComponent(card.deckId || "inbox")}&status=all`} className="source-manager-action">Manage</Link>
               </article>
             ))}
           </div>
@@ -306,13 +306,13 @@ export function DeckDetailPage() {
       </div>
 
       <Surface className="deck-cards-panel">
-        <div className="section-heading"><div><h2>Cards</h2><p>Cards currently in this deck.</p></div><Link to={`/review?deckId=${encodeURIComponent(id)}`} className="subtle-link">Review all</Link></div>
+        <div className="section-heading"><div><h2>Cards</h2><p>Cards currently in this deck.</p></div><Link to={`/review?deckId=${encodeURIComponent(id)}&status=all`} className="subtle-link">Manage cards</Link></div>
         {cards.length ? (
           <div className="review-list">
             {cards.slice(0, 10).map((card) => (
               <article className="compact-card" key={card.id}>
                 <p>{card.text}</p>
-                <span className={`status-pill status-pill--${card.status}`}>{card.status}</span>
+                <span className={`status-pill status-pill--${card.status}`}>{card.status === "accepted" ? "Saved" : card.status === "draft" ? "Needs review" : "Rejected"}</span>
               </article>
             ))}
             {cards.length > 10 && <p className="field-hint">Showing 10 of {cards.length} cards.</p>}

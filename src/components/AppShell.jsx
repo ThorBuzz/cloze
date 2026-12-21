@@ -15,7 +15,7 @@ import { Button, ErrorMessage } from "./ui";
 
 const navigation = [
   { to: "/home", label: "Overview", icon: House },
-  { to: "/create", label: "Create cards", icon: Plus },
+  { to: "/create", label: "Add material", icon: Plus },
   { to: "/review", label: "Review", icon: FileText },
   { to: "/decks", label: "Decks", icon: BookOpen },
   { to: "/train", label: "AI training", icon: GraduationCap },
@@ -102,7 +102,7 @@ export function AppShell({ session, title, children }) {
         <header className="topbar">
           <div className="topbar-title">{title}</div>
           <Link to="/create" className="topbar-create">
-            <Plus size={16} aria-hidden="true" /> New cards
+            <Plus size={16} aria-hidden="true" /> New study session
           </Link>
         </header>
         <main className="main-content" ref={contentRef}>
@@ -120,7 +120,7 @@ export function AppShell({ session, title, children }) {
             aria-label={label}
           >
             <Icon size={19} aria-hidden="true" />
-            <span>{label === "Create cards" ? "Create" : label === "Overview" ? "Home" : label}</span>
+            <span>{label === "Add material" ? "Create" : label === "Overview" ? "Home" : label}</span>
           </NavLink>
         ))}
       </nav>

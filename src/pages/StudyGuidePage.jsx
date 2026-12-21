@@ -114,7 +114,7 @@ export function StudyGuidePage() {
           provider: settings?.provider,
         }),
       });
-      setNotice(`${result.cards.length} draft ${result.cards.length === 1 ? "card is" : "cards are"} ready to review.`);
+      setNotice(`${result.cards.length} ${result.cards.length === 1 ? "card was" : "cards were"} saved to this source's deck.`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Cards could not be generated.");
     } finally {
@@ -173,7 +173,7 @@ export function StudyGuidePage() {
       <PageHeader
         title={source.title}
         description="A lecture outline, key takeaways, and reviewable high-yield study suggestions."
-        actions={<Button as={Link} to={`/review?sourceId=${encodeURIComponent(source.id)}`} variant="secondary">Review cards</Button>}
+        actions={<Button as={Link} to={`/review?sourceId=${encodeURIComponent(source.id)}&status=all`} variant="secondary">Manage cards</Button>}
       />
       <ErrorMessage onRetry={load}>{error}</ErrorMessage>
       {notice && <div className="notice notice--success" role="status">{notice}</div>}

@@ -1,5 +1,6 @@
 import * as account from "./routes/account/route";
 import * as auth from "./routes/auth/[...all]/route";
+import * as card from "./routes/cards/[id]/route";
 import * as decks from "./routes/decks/route";
 import * as deck from "./routes/decks/[id]/route";
 import * as exportCards from "./routes/export/route";
@@ -52,6 +53,11 @@ async function handleApiRequest(request: Request) {
   if (sourceMatch) {
     if (method !== "DELETE") return methodNotAllowed();
     return sources.DELETE(request, { params: Promise.resolve({ id: decodeURIComponent(sourceMatch[1]) }) });
+  }
+  const cardMatch = pathname.match(/^\/api\/cards\/([^/]+)\/?$/);
+  if (cardMatch) {
+    if (method !== "DELETE") return methodNotAllowed();
+    return card.DELETE(request, { params: Promise.resolve({ id: decodeURIComponent(cardMatch[1]) }) });
   }
   if (pathname === "/api/export") {
     return method === "POST" ? exportCards.POST(request) : methodNotAllowed();

@@ -101,7 +101,7 @@ export async function POST(request: Request) {
       }
       const previousCardsSnapshot = await firestore.collection(`users/${userId}/cards`).get();
       const previousCards = previousCardsSnapshot.docs.map((doc) => doc.data()).filter((card): card is { text: string; status: string } => Boolean(card && card.status !== "rejected")) as Array<{ text: string; status: string }>;
-      const createdCards: Array<typeof parsed.data.cards[number] & { id: string; sourceId: string; deckId: string; status: "draft"; lintFlags: string[]; createdAt: string }> = [];
+      const createdCards: Array<typeof parsed.data.cards[number] & { id: string; sourceId: string; deckId: string; status: "accepted"; lintFlags: string[]; createdAt: string }> = [];
       for (const card of parsed.data.cards) {
         const quoteMatches = normalizeQuote(body.text).includes(normalizeQuote(card.sourceQuote));
         const lintFlags = lintCard(card, [...previousCards, ...createdCards]);
@@ -112,8 +112,8 @@ export async function POST(request: Request) {
           verificationReason: quoteMatches ? card.verificationReason : "Source quote could not be matched",
           id: randomUUID(),
           sourceId,
-          deckId: body.deckId ?? "inbox",
-          status: "draft",
+          deckId: body.deckId ?? existingSource.deckId ?? "inbox",
+          status: "accepted",
           lintFlags,
           createdAt,
         });

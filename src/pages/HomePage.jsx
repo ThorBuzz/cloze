@@ -51,8 +51,8 @@ export function HomePage() {
 
   const cards = useMemo(() => workspace?.cards ?? [], [workspace]);
   const sources = useMemo(() => [...(workspace?.sources ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [workspace]);
-  const acceptedCount = cards.filter((card) => card.status === "accepted").length;
   const draftCount = cards.filter((card) => card.status === "draft").length;
+  const guideCount = sources.filter((source) => source.studyGuide).length;
   const deckCounts = useMemo(() => {
     const counts = new Map();
     for (const card of cards) counts.set(card.deckId || "inbox", (counts.get(card.deckId || "inbox") ?? 0) + 1);
@@ -63,35 +63,35 @@ export function HomePage() {
     <>
       <PageHeader
         title="Your study workspace"
-        description="Start from trusted material, then review and organize the cards you keep."
-        actions={<Button as={Link} to="/create"><Plus size={17} /> Create cards</Button>}
+        description="Start with a source, build a focused study guide, and choose how you want to review."
+        actions={<Button as={Link} to="/create"><Plus size={17} /> Add study material</Button>}
       />
       {error && <ErrorMessage onRetry={load}>{error}</ErrorMessage>}
       {loading ? <LoadingState /> : (
         <>
           <div className="welcome-strip">
             <div>
-              <strong>{settings?.onboardingComplete ? "Start with a source you trust." : "Add a source to get started."}</strong>
+              <strong>{settings?.onboardingComplete ? "Turn a source into your next study session." : "Add your first study source."}</strong>
               <p>{settings?.onboardingComplete
-                ? "Paste a passage or upload notes to create focused cloze cards."
-                : "Paste notes or upload a file. Review every draft before adding it to a deck."}</p>
+                ? "Create a quick guide, then add a quiz or cloze cards when you’re ready to test yourself."
+                : "Paste notes or upload a file to build a focused guide from material you trust."}</p>
             </div>
             {!settings?.onboardingComplete
               ? <Button variant="ghost" size="small" onClick={dismissGuide} loading={savingGuide}>Got it</Button>
-              : <Link to="/create" className="inline-link">Create a set</Link>}
+              : <Link to="/create" className="inline-link">Add material</Link>}
           </div>
 
           <section className="stats-grid" aria-label="Workspace summary">
-            <Stat label="Cards" value={cards.length} />
-            <Stat label="Need review" value={draftCount} />
-            <Stat label="Accepted" value={acceptedCount} />
-            <Stat label="Decks" value={decks.length} />
+            <Stat label="Sources" value={sources.length} />
+            <Stat label="Study guides" value={guideCount} />
+            <Stat label="Cards to review" value={draftCount} />
+            <Stat label="Card decks" value={decks.length} />
           </section>
 
           <div className="dashboard-grid">
             <Surface className="dashboard-panel">
               <div className="section-heading">
-                <div><h2>Your decks</h2><p>Keep related cards together.</p></div>
+                <div><h2>Your card decks</h2><p>Keep optional recall cards organized.</p></div>
                 <Link to="/decks" className="subtle-link">All decks</Link>
               </div>
               {decks.length === 0 ? (
@@ -110,13 +110,13 @@ export function HomePage() {
 
             <Surface className="dashboard-panel">
               <div className="section-heading">
-                <div><h2>Recent sources</h2><p>Pick up from your latest material.</p></div>
+                <div><h2>Recent study material</h2><p>Pick up where you left off or make a study guide.</p></div>
               </div>
               {sources.length === 0 ? (
                 <EmptyState
                   title="Your sources will appear here"
-                  detail="Add notes or upload a document to get started."
-                  action={<Button as={Link} to="/create" variant="secondary" size="small">Add a source</Button>}
+                  detail="Add notes or upload a document to create your first study guide."
+                  action={<Button as={Link} to="/create" variant="secondary" size="small">Add study material</Button>}
                 />
               ) : (
                 <div className="source-list">
@@ -126,7 +126,8 @@ export function HomePage() {
                       <div className="source-list-item" key={source.id}>
                         <span className="source-icon"><FileText size={17} /></span>
                         <span className="source-list-name"><strong>{source.title}</strong><small>{count} {count === 1 ? "card" : "cards"} · {formatDate(source.createdAt)}</small></span>
-                        <Link to={`/review?sourceId=${encodeURIComponent(source.id)}`} className="source-manager-action">Review</Link>
+                        <Link to={`/study-guide/${encodeURIComponent(source.id)}`} className="source-manager-action">Study</Link>
+                        {count > 0 && <Link to={`/review?sourceId=${encodeURIComponent(source.id)}`} className="source-manager-action">Cards</Link>}
                       </div>
                     );
                   })}
