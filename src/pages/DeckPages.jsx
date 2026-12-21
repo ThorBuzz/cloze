@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, BookOpen, FolderPlus, Info, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, BookOpen, FolderPlus, Info, Play, Plus, Trash2 } from "lucide-react";
 import { api } from "@/components/api";
 import { Button, EmptyState, ErrorMessage, Field, LoadingState, PageHeader, Surface, TextAreaField } from "@/components/ui";
 
@@ -266,6 +266,7 @@ export function DeckDetailPage() {
   const [description, setDescription] = useState("");
   const [mergeIntoId, setMergeIntoId] = useState("");
   const [saving, setSaving] = useState(false);
+  const savedCardCount = cards.filter((card) => card.status === "accepted").length;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -345,7 +346,15 @@ export function DeckDetailPage() {
   return (
     <>
       <Link to="/decks" className="back-link"><ArrowLeft size={15} /> All decks</Link>
-      <PageHeader title={deck.name} description={`${cards.length} ${cards.length === 1 ? "card" : "cards"} in this collection.`} />
+      <PageHeader
+        title={deck.name}
+        description={`${cards.length} ${cards.length === 1 ? "card" : "cards"} in this collection.`}
+        actions={savedCardCount > 0 && (
+          <Button as={Link} to={`/decks/${encodeURIComponent(id)}/practice`}>
+            <Play size={16} /> Practice deck <span className="practice-button-count">{savedCardCount}</span>
+          </Button>
+        )}
+      />
       <ErrorMessage onRetry={load}>{error}</ErrorMessage>
       <div className="deck-detail-grid">
         <Surface>

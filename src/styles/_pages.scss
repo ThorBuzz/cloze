@@ -145,6 +145,7 @@
 .compact-card { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 14px 16px; border: $border-thin; border-radius: $r-md; background: $cream; }
 .compact-card-copy { display: grid; gap: 5px; }
 .compact-card p { margin: 0; color: $ink; font-size: 0.92rem; line-height: 1.55; }
+.practice-button-count { display: grid; min-width: 22px; height: 22px; place-items: center; padding: 0 6px; border-radius: $r-pill; background: rgba(255, 255, 255, 0.2); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 
 // ---------- Review ----------
 .review-list { display: grid; gap: 12px; }
@@ -178,6 +179,39 @@
 .keyboard-hint kbd { padding: 2px 7px; border: $border-thin; border-radius: 7px; background: $paper; box-shadow: 0 2px 0 $divider; color: $ink; font-family: $font-mono; font-size: 0.74rem; }
 .review-card:focus-visible { outline: 3px solid $coral; outline-offset: 3px; }
 .review-card .form-stack { margin: 4px 0 12px; }
+
+// ---------- Deck practice ----------
+.practice-progress { display: grid; gap: 8px; margin-bottom: 18px; }
+.practice-progress-label { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 5px 12px; color: $muted; font-size: 0.84rem; }
+.practice-progress-label strong { color: $ink; font-size: 0.9rem; }
+.practice-progress-track { display: block; width: 100%; height: 12px; overflow: hidden; appearance: none; border: $border-thin; border-radius: $r-pill; background: $paper; }
+.practice-progress-track::-webkit-progress-bar { border-radius: $r-pill; background: $paper; }
+.practice-progress-track::-webkit-progress-value { border-radius: $r-pill; background: $color-primary; transition: width 180ms ease; }
+.practice-progress-track::-moz-progress-bar { border-radius: $r-pill; background: $color-primary; }
+.practice-panel { padding: clamp(22px, 5vw, 42px); }
+.practice-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 28px; }
+.practice-format { padding: 4px 9px; border: $border-thin; border-radius: $r-pill; color: $muted; font-size: 0.72rem; font-weight: 700; text-transform: capitalize; }
+.practice-side-label { margin: 0 0 10px; color: $muted; font-size: 0.76rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.practice-question { min-height: 100px; margin: 0; color: $ink; font-size: clamp(1.15rem, 2.5vw, 1.6rem); font-weight: 600; line-height: 1.7; white-space: pre-wrap; }
+.practice-reveal { display: flex; min-height: 54px; align-items: center; gap: 10px; margin-top: 24px; }
+.practice-shortcut { display: inline-grid; min-width: 24px; height: 24px; place-items: center; padding: 0 6px; border: 1px solid currentColor; border-radius: 6px; font-family: $font-mono; font-size: 0.72rem; line-height: 1; opacity: 0.78; }
+.practice-answer { margin-top: 24px; padding-top: 22px; border-top: 1px solid $divider; }
+.practice-answer-text { margin: 0 0 14px; color: $color-primary; font-size: clamp(1.15rem, 2.5vw, 1.55rem); font-weight: 750; line-height: 1.55; white-space: pre-wrap; }
+.practice-chain { display: grid; gap: 7px; margin: 14px 0; padding-left: 24px; color: $ink-soft; line-height: 1.5; }
+.practice-table-wrap { max-width: 100%; margin: 16px 0; overflow-x: auto; }
+.practice-table { width: 100%; border-collapse: collapse; text-align: left; }
+.practice-table th, .practice-table td { min-width: 110px; padding: 10px 12px; border: $border-thin; vertical-align: top; }
+.practice-table th { background: $color-tint; color: $ink; font-size: 0.82rem; }
+.practice-table td { color: $ink-soft; font-size: 0.88rem; }
+.practice-detail { margin: 12px 0 0; color: $ink-soft; font-size: 0.9rem; line-height: 1.65; white-space: pre-wrap; }
+.practice-source { margin-top: 18px; }
+.practice-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-top: 26px; padding-top: 18px; border-top: 1px solid $divider; }
+.practice-actions .button { display: inline-flex; align-items: center; gap: 8px; }
+.practice-complete { display: grid; justify-items: center; padding: 48px 24px; text-align: center; }
+.practice-complete-icon { display: grid; width: 52px; height: 52px; place-items: center; margin-bottom: 14px; border-radius: 50%; background: $color-tint; color: $color-primary; }
+.practice-complete h2 { margin: 0 0 8px; color: $ink; font-size: 1.7rem; }
+.practice-complete > p { max-width: 500px; margin: 0; color: $ink-soft; line-height: 1.6; }
+.practice-complete .practice-actions { justify-content: center; width: 100%; border: 0; }
 
 // ---------- Settings ----------
 .settings-layout { display: grid; gap: 20px; }

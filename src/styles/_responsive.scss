@@ -77,6 +77,10 @@
   .all-cards-copy { flex-basis: 100%; }
   .review-card { padding: 18px; }
   .review-card-actions { justify-content: flex-start; }
+  .practice-panel { padding: 22px 18px; }
+  .practice-question { min-height: 80px; }
+  .practice-actions { flex-direction: column; }
+  .practice-actions .button { justify-content: center; width: 100%; }
   .danger-footer { align-items: flex-start; flex-direction: column; }
   .auth-page { padding: 0; }
   .auth-card { align-self: center; padding: 26px 20px; }
