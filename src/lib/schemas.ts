@@ -370,6 +370,11 @@ export const UserSettingsSchema = z.object({
   onboardingComplete: z.boolean(),
 });
 
+export const ProfileSchema = z.strictObject({
+  displayName: z.string().trim().min(1).max(80),
+  avatar: z.string().max(180_000).regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/).nullable(),
+});
+
 export type Paper = z.infer<typeof PaperSchema>;
 export type Discipline = z.infer<typeof DisciplineSchema>;
 export type Card = z.infer<typeof CardSchema>;
@@ -389,3 +394,4 @@ export type GoldExample = z.infer<typeof GoldExampleSchema>;
 export type LlmProvider = z.infer<typeof LlmProviderSchema>;
 export type RuleSet = z.infer<typeof RuleSetSchema>;
 export type UserSettings = z.infer<typeof UserSettingsSchema>;
+export type Profile = z.infer<typeof ProfileSchema>;

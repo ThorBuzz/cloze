@@ -39,6 +39,9 @@
   .topbar { height: 62px; padding: 0 18px; border-radius: 0; }
   .topbar-title { font-size: 0.9rem; }
   .topbar-create { padding: 7px 14px; font-size: 0.84rem; }
+  .topbar-actions { gap: 8px; }
+  .account-trigger { padding-right: 5px; }
+  .account-trigger-name, .account-trigger > svg { display: none; }
   .main-content { padding: 30px 18px 110px; }
   .mobile-nav {
     position: fixed;
@@ -106,6 +109,11 @@
 
 @media (max-width: 480px) {
   .main-content { padding-right: 14px; padding-left: 14px; }
+  .topbar { padding-right: 10px; padding-left: 14px; }
+  .topbar-actions { gap: 5px; }
+  .topbar-create { gap: 4px; padding: 7px 10px; }
+  .topbar-create span { display: none; }
+  .profile-picture-row { align-items: flex-start; }
   .stats-grid { gap: 12px; }
   .stat-card { min-height: 0; padding: 14px 16px; }
   .stat-value { font-size: 2.1rem; }
@@ -132,6 +140,7 @@
   .complete-actions .button { width: 100%; }
   .filter-tabs { width: 100%; }
   .danger-footer .button { width: 100%; }
+  .profile-layout { grid-template-columns: 1fr; }
   .welcome-page { padding-right: 16px; padding-left: 16px; }
   .welcome-nav-actions { gap: 10px; }
   .welcome-nav-actions > .button { min-height: 36px; padding: 0 12px; font-size: 0.76rem; }

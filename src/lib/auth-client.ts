@@ -59,6 +59,11 @@ export const authClient = {
     }
   },
   signOut: async () => { await signOut(firebaseAuth); },
+  updateProfile: async ({ displayName }: { displayName: string }) => {
+    const user = firebaseAuth.currentUser;
+    if (!user) throw new Error("Authentication required.");
+    await updateProfile(user, { displayName });
+  },
   useSession: () => {
     const [user, setUser] = useState<User | null>(null);
     const [loading, setLoading] = useState(true);

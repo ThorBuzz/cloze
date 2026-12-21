@@ -11,6 +11,7 @@ import * as generate from "./routes/generate/route";
 import * as gold from "./routes/gold/route";
 import * as health from "./routes/health/route";
 import * as quiz from "./routes/quiz/route";
+import * as profile from "./routes/profile/route";
 import * as rules from "./routes/rules/route";
 import * as settings from "./routes/settings/route";
 import * as sources from "./routes/sources/route";
@@ -75,6 +76,9 @@ async function handleApiRequest(request: Request) {
   }
   if (pathname === "/api/export") {
     return method === "POST" ? exportCards.POST(request) : methodNotAllowed();
+  }
+  if (pathname === "/api/profile") {
+    return method === "GET" ? profile.GET(request) : method === "PUT" ? profile.PUT(request) : methodNotAllowed();
   }
   if (pathname === "/api/extract") {
     return method === "POST" ? extract.POST(request) : methodNotAllowed();

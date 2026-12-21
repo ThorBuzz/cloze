@@ -220,6 +220,26 @@
 .check-option--panel strong { color: $ink; font-size: 0.94rem; }
 .check-option--panel small { color: $muted; font-size: 0.82rem; }
 .settings-save { display: flex; justify-content: flex-end; margin-top: 16px; }
+.profile-layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(280px, 0.75fr); align-items: start; gap: 20px; }
+.profile-picture-row { display: flex; align-items: center; gap: 18px; }
+.profile-avatar-upload { position: relative; flex: 0 0 auto; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+.profile-avatar-upload:focus-visible { outline: 3px solid $color-primary; outline-offset: 4px; }
+.profile-avatar-upload:disabled { cursor: wait; }
+.profile-avatar { display: grid; width: 88px; height: 88px; place-items: center; overflow: hidden; border: $border-thin; border-radius: 50%; background: $color-tint; color: $ink; font-size: 2rem; font-weight: 800; }
+.profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.profile-avatar-edit { position: absolute; right: 0; bottom: 0; display: grid; width: 30px; height: 30px; place-items: center; border: 2px solid $paper; border-radius: 50%; background: $color-primary; color: $paper; }
+.profile-picture-row > div { display: grid; gap: 5px; }
+.profile-picture-row strong, .profile-account-row strong, .profile-settings-link strong { color: $ink; font-size: 0.92rem; }
+.profile-picture-row p { margin: 0; color: $muted; font-size: 0.82rem; line-height: 1.5; }
+.profile-picture-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); clip-path: inset(50%); white-space: nowrap; }
+.profile-account-row, .profile-settings-link { display: flex; min-width: 0; align-items: center; gap: 12px; padding: 14px 0; }
+.profile-account-row { border-bottom: 1px solid $divider; }
+.profile-account-row > div, .profile-settings-link > span:nth-child(2) { display: grid; min-width: 0; flex: 1; gap: 4px; }
+.profile-account-row small, .profile-settings-link small { overflow: hidden; color: $muted; font-size: 0.82rem; text-overflow: ellipsis; white-space: nowrap; }
+.profile-account-icon { display: grid; width: 38px; height: 38px; flex: 0 0 auto; place-items: center; border: $border-thin; border-radius: 12px; background: $color-tint; color: $color-primary; }
+.profile-settings-link { margin-top: 4px; border-radius: $r-md; color: $ink; text-decoration: none; }
+.profile-settings-link:hover { background: $color-tint; }
+.profile-settings-link > svg { flex: 0 0 auto; color: $muted; }
 .export-summary { display: flex; align-items: baseline; gap: 10px; margin: 4px 0 16px; }
 .export-summary strong { color: $ink; font-family: $font-serif; font-size: 2.4rem; font-weight: 600; letter-spacing: -0.04em; }
 .export-summary span { color: $muted; font-size: 0.9rem; }

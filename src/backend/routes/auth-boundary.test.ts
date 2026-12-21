@@ -4,7 +4,7 @@ let protectedHandlers: Array<(request: Request) => Promise<Response>>;
 
 beforeAll(async () => {
   vi.stubEnv("FIREBASE_PROJECT_ID", "demo-clozeforge");
-  const [workspace, gold, rules, settings, generate, extract, account, sources] = await Promise.all([
+  const [workspace, gold, rules, settings, generate, extract, account, sources, profile] = await Promise.all([
     import("./workspace/route"),
     import("./gold/route"),
     import("./rules/route"),
@@ -13,6 +13,7 @@ beforeAll(async () => {
     import("./extract/route"),
     import("./account/route"),
     import("./sources/route"),
+    import("./profile/route"),
   ]);
   protectedHandlers = [
     workspace.GET,
@@ -24,6 +25,8 @@ beforeAll(async () => {
     rules.PUT,
     settings.GET,
     settings.PUT,
+    profile.GET,
+    profile.PUT,
     generate.POST,
     extract.POST,
     account.DELETE,
