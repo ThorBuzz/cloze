@@ -2,7 +2,7 @@
 
 @media (max-width: 1050px) {
   .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .decks-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .decks-grid, .folder-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .training-layout { grid-template-columns: 1fr; }
   .hero { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 32px; }
   .welcome-page { padding-right: 28px; padding-left: 28px; }
@@ -105,8 +105,10 @@
   .stats-grid { gap: 12px; }
   .stat-card { min-height: 0; padding: 14px 16px; }
   .stat-value { font-size: 2.1rem; }
-  .decks-grid { grid-template-columns: 1fr; }
+  .decks-grid, .folder-grid { grid-template-columns: 1fr; }
   .deck-card { min-height: 180px; }
+  .folder-art { height: 210px; }
+  .folder-card-row { align-items: flex-start; }
   .creation-step { padding: 7px 13px; font-size: 0.8rem; }
   .panel-footer { align-items: flex-start; flex-direction: column; }
   .panel-footer > .button { width: 100%; }

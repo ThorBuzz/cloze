@@ -38,6 +38,8 @@ function headerField(value: string) {
 function tagsField(card: Card) {
   const tags = [
     ...card.tags,
+    ...(card.mainSection ? [card.mainSection] : []),
+    ...(card.topic ? [card.topic] : []),
     card.paper,
     card.discipline,
     ...(card.needsVerification && !card.verifiedAt ? ["verify"] : []),

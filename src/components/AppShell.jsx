@@ -37,7 +37,7 @@ export function AppShell({ session, title, children }) {
     const context = gsap.context(() => {
       const header = contentRef.current?.querySelector(".page-header");
       const lead = contentRef.current?.querySelector(
-        ".welcome-strip, .creation-steps, .review-progress, .filter-tabs, .dashboard-grid, .creation-panel, .decks-grid, .deck-detail-grid, .settings-layout, .training-layout",
+        ".welcome-strip, .creation-steps, .review-progress, .filter-tabs, .dashboard-grid, .creation-panel, .decks-grid, .folder-grid, .deck-detail-grid, .settings-layout, .training-layout",
       );
       const targets = [header, lead].filter(Boolean);
       if (targets.length) {

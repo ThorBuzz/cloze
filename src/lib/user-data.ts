@@ -1,6 +1,6 @@
 import { firestoreForToken } from "@/lib/firestore-rest";
 import { exportAnki } from "@/lib/export";
-import type { Card, GoldExample, Source } from "@/lib/schemas";
+import { CardMainSectionSchema, type Card, type GoldExample, type Source } from "@/lib/schemas";
 
 export class OwnershipError extends Error {
   constructor() { super("The requested record was not found."); this.name = "OwnershipError"; }
@@ -8,9 +8,43 @@ export class OwnershipError extends Error {
 
 function userRef(userId: string, idToken: string) { return firestoreForToken(idToken).collection("users").doc(userId); }
 function parseArray(value: unknown): string[] {
-  if (Array.isArray(value)) return value as string[];
-  if (typeof value === "string") { try { return JSON.parse(value) as string[]; } catch { return []; } }
+  if (Array.isArray(value)) return value.filter((item): item is string => typeof item === "string");
+  if (typeof value === "string") {
+    try {
+      const parsed = JSON.parse(value);
+      return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+    } catch {
+      return [];
+    }
+  }
   return [];
+}
+
+function legacyMainSection(discipline: unknown) {
+  const sections: Record<string, string> = {
+    Medicine: "Internal Medicine",
+    Surgery: "Surgery",
+    OG: "Obstetrics & Gynecology",
+    Paeds: "Pediatrics",
+    CommunityHealth: "Community Health",
+    BasicScience: "Basic Science",
+  };
+  return sections[String(discipline)] ?? "Other";
+}
+
+function workspaceCard(doc: { id: string; data(): Record<string, unknown> | undefined }) {
+  const card = doc.data() ?? {};
+  const tags = parseArray(card.tags);
+  const mainSection = CardMainSectionSchema.safeParse(card.mainSection);
+  return {
+    id: doc.id,
+    ...card,
+    mainSection: mainSection.success ? mainSection.data : legacyMainSection(card.discipline),
+    topic: typeof card.topic === "string" && card.topic.trim() ? card.topic : tags[0] || "General",
+    boardIds: parseArray(card.boardIds),
+    tags,
+    lintFlags: parseArray(card.lintFlags),
+  } as Card;
 }
 
 export async function getWorkspaceForUser(userId: string, idToken: string) {
@@ -20,7 +54,7 @@ export async function getWorkspaceForUser(userId: string, idToken: string) {
   ]);
   return {
     sources: sourcesSnap.docs.map((doc) => ({ id: doc.id, ...doc.data() })) as Source[],
-    cards: cardsSnap.docs.map((doc) => { const card = doc.data() ?? {}; return { id: doc.id, ...card, tags: parseArray(card.tags), lintFlags: parseArray(card.lintFlags) }; }) as Card[],
+    cards: cardsSnap.docs.map(workspaceCard),
     goldExamples: goldSnap.docs.map((doc) => ({ id: doc.id, ...doc.data() })) as GoldExample[],
     ruleSets: rulesSnap.docs.map((doc) => ({ id: doc.id, ...doc.data() })),
   };
@@ -33,8 +67,12 @@ export async function saveWorkspaceForUser(
   idToken: string,
 ) {
   const ref = userRef(userId, idToken);
-  const existingSources = await ref.collection("sources").get();
+  const [existingSources, existingBoards] = await Promise.all([
+    ref.collection("sources").get(),
+    ref.collection("boards").get(),
+  ]);
   const knownSourceIds = new Set(existingSources.docs.map((doc) => doc.id));
+  const knownBoardIds = new Set(existingBoards.docs.map((doc) => doc.id));
   for (const source of userSources) {
     if (!knownSourceIds.has(source.id) && source.id) knownSourceIds.add(source.id);
   }
@@ -42,6 +80,7 @@ export async function saveWorkspaceForUser(
 
   for (const card of userCards) {
     if (!knownSourceIds.has(card.sourceId)) throw new OwnershipError();
+    if (card.boardIds?.some((boardId) => !knownBoardIds.has(boardId))) throw new OwnershipError();
     await ref.collection("cards").doc(card.id).set(card, { merge: true });
   }
 }
@@ -87,7 +126,7 @@ export async function exportAcceptedForUser(userId: string, deckName: string, id
 
 export async function deleteAccountData(userId: string, idToken: string) {
   const user = userRef(userId, idToken);
-  for (const collectionId of ["sources", "cards", "goldExamples", "ruleSets", "settings", "decks"] as const) {
+  for (const collectionId of ["sources", "cards", "goldExamples", "ruleSets", "settings", "decks", "boards"] as const) {
     const snapshot = await user.collection(collectionId).get();
     for (const doc of snapshot.docs) await doc.delete();
   }

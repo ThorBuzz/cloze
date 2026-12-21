@@ -11,12 +11,23 @@ export const DisciplineSchema = z.enum([
   "BasicScience",
 ]);
 export const StatusSchema = z.enum(["draft", "accepted", "rejected"]);
+export const CardMainSectionSchema = z.enum([
+  "Internal Medicine",
+  "Surgery",
+  "Obstetrics & Gynecology",
+  "Pediatrics",
+  "Community Health",
+  "Basic Science",
+  "Other",
+]);
 export const LlmProviderSchema = z.enum(["anthropic", "gemini"]);
 export const GenerationModelSchema = z.enum(LLM_MODEL_IDS);
 
 export const GeneratedCardSchema = z.object({
   text: z.string().min(1),
   extra: z.string().min(1),
+  mainSection: CardMainSectionSchema,
+  topic: z.string().trim().min(1).max(80),
   paper: PaperSchema,
   discipline: DisciplineSchema,
   tags: z.array(z.string()),
@@ -30,9 +41,12 @@ export const GeneratedCardsSchema = z.object({
 });
 
 export const CardSchema = GeneratedCardSchema.extend({
+  mainSection: CardMainSectionSchema.optional(),
+  topic: z.string().max(80).optional(),
   id: z.string(),
   sourceId: z.string(),
   deckId: z.string().optional(),
+  boardIds: z.array(z.string()).optional(),
   exportedAt: z.string().nullable().optional(),
   verifiedAt: z.string().nullable().optional(),
   status: StatusSchema,
@@ -117,6 +131,28 @@ export const GoldExampleSchema = z.object({
   createdAt: z.string(),
 });
 
+export const BoardSchema = z.object({
+  id: z.string(),
+  name: z.string().trim().min(1).max(80),
+  description: z.string().nullable().optional(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export const BoardCreateSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  description: z.string().trim().max(300).nullable().optional(),
+});
+
+export const BoardUpdateSchema = z.object({
+  name: z.string().trim().min(1).max(80).optional(),
+  description: z.string().trim().max(300).nullable().optional(),
+  membership: z.object({
+    cardId: z.string().min(1),
+    action: z.enum(["add", "remove"]),
+  }).optional(),
+}).refine((value) => value.name !== undefined || value.description !== undefined || value.membership !== undefined);
+
 export const RuleSetSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -170,6 +206,7 @@ export const UserSettingsSchema = z.object({
 export type Paper = z.infer<typeof PaperSchema>;
 export type Discipline = z.infer<typeof DisciplineSchema>;
 export type Card = z.infer<typeof CardSchema>;
+export type Board = z.infer<typeof BoardSchema>;
 export type Source = z.infer<typeof SourceSchema>;
 export type StudyGuide = z.infer<typeof StudyGuideSchema>;
 export type StudyGuideSection = z.infer<typeof StudyGuideSectionSchema>;

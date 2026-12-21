@@ -16,13 +16,13 @@ afterEach(() => {
 describe("Gemini REST adapter", () => {
   it("returns parsed JSON for a successful candidate", async () => {
     const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      candidates: [{ finishReason: "STOP", content: { parts: [{ text: '{"cards":[{"text":"x","extra":"y","paper":"P1","discipline":"Medicine","tags":[],"sourceQuote":"q","needsVerification":false}]}' }] } }],
+      candidates: [{ finishReason: "STOP", content: { parts: [{ text: '{"cards":[{"text":"x","extra":"y","mainSection":"Internal Medicine","topic":"Cardiology","paper":"P1","discipline":"Medicine","tags":[],"sourceQuote":"q","needsVerification":false}]}' }] } }],
     }), { status: 200, headers: { "content-type": "application/json" } }));
     vi.stubGlobal("fetch", fetch);
 
     const result = await createGeminiProvider("test-key").generateCards(input);
     expect(result).toEqual({ cards: [{
-      text: "x", extra: "y", paper: "P1", discipline: "Medicine", tags: [], sourceQuote: "q",
+      text: "x", extra: "y", mainSection: "Internal Medicine", topic: "Cardiology", paper: "P1", discipline: "Medicine", tags: [], sourceQuote: "q",
       needsVerification: false, verificationReason: null,
     }] });
     const [url, options] = fetch.mock.calls[0];
@@ -30,7 +30,7 @@ describe("Gemini REST adapter", () => {
     const body = JSON.parse(options.body as string) as {
       systemInstruction: { parts: Array<{ text: string }> };
       contents: Array<{ role: string; parts: Array<{ text: string }> }>;
-      generationConfig: { responseMimeType: string; responseJsonSchema: { properties: { cards: { items: { properties: Record<string, { type: string }> }; }; }; required: string[] }; responseSchema?: unknown };
+      generationConfig: { responseMimeType: string; responseJsonSchema: { properties: { cards: { items: { properties: Record<string, { type: string }>; required: string[] }; }; }; required: string[] }; responseSchema?: unknown };
     };
     expect(body.systemInstruction).toEqual({ parts: [{ text: input.systemPrompt }] });
     expect(body.contents).toEqual([{ role: "user", parts: [{ text: `SOURCE MATERIAL\n${input.sourceText}` }] }]);
@@ -39,6 +39,8 @@ describe("Gemini REST adapter", () => {
     expect(body.generationConfig.responseJsonSchema.required).not.toContain("verificationReason");
     expect(body.generationConfig.responseJsonSchema.properties.cards.items.properties.paper).toEqual({ type: "string" });
     expect(body.generationConfig.responseJsonSchema.properties.cards.items.properties.discipline).toEqual({ type: "string" });
+    expect(body.generationConfig.responseJsonSchema.properties.cards.items.required).toContain("mainSection");
+    expect(body.generationConfig.responseJsonSchema.properties.cards.items.required).toContain("topic");
     expect(body.generationConfig.responseSchema).toBeUndefined();
   });
 

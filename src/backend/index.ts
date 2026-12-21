@@ -1,5 +1,7 @@
 import * as account from "./routes/account/route";
 import * as auth from "./routes/auth/[...all]/route";
+import * as boards from "./routes/boards/route";
+import * as board from "./routes/boards/[id]/route";
 import * as card from "./routes/cards/[id]/route";
 import * as decks from "./routes/decks/route";
 import * as deck from "./routes/decks/[id]/route";
@@ -36,6 +38,18 @@ async function handleApiRequest(request: Request) {
   }
   if (pathname.startsWith("/api/auth/")) {
     return method === "GET" ? auth.GET() : method === "POST" ? auth.POST() : methodNotAllowed();
+  }
+  if (pathname === "/api/boards") {
+    return method === "GET" ? boards.GET(request) : method === "POST" ? boards.POST(request) : methodNotAllowed();
+  }
+  const boardMatch = pathname.match(/^\/api\/boards\/([^/]+)\/?$/);
+  if (boardMatch) {
+    const id = decodeURIComponent(boardMatch[1]);
+    const context = { params: Promise.resolve({ id }) };
+    if (method === "GET") return board.GET(request, context);
+    if (method === "PUT") return board.PUT(request, context);
+    if (method === "DELETE") return board.DELETE(request, context);
+    return methodNotAllowed();
   }
   if (pathname === "/api/decks") {
     return method === "GET" ? decks.GET(request) : method === "POST" ? decks.POST(request) : methodNotAllowed();

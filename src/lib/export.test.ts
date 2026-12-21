@@ -7,6 +7,8 @@ const sample = {
   sourceId: "s1",
   text: "A patient has {{c1::acute pancreatitis}} after gallstones; HbA1c <6.5%.",
   extra: "- Lipase is elevated\n- Assess severity\nSee **clinical context**.",
+  mainSection: "Internal Medicine",
+  topic: "Digestive Diseases",
   paper: "P2",
   discipline: "Medicine",
   tags: ["medicine", "Paper 1", "medicine"],
@@ -34,7 +36,7 @@ describe("Anki export", () => {
     expect(lines[6]).toContain("&bull; Lipase is elevated<br>");
     expect(lines[6]).toContain("<strong>clinical context</strong>");
     expect(lines[6]).toContain("HbA1c &lt;6.5%.");
-    expect(lines[6].split("\t")[2]).toBe("medicine Paper_1 P2 Medicine verify");
+    expect(lines[6].split("\t")[2]).toBe("medicine Paper_1 Internal_Medicine Digestive_Diseases P2 Medicine verify");
   });
 
   it("keeps tabs and newlines inside fields from breaking the four-column row", () => {

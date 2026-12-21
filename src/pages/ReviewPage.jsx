@@ -226,6 +226,8 @@ export function ReviewPage() {
                 <div className="review-card-top">
                   <div className="review-card-meta">
                     <span className="card-number">Card {index + 1}</span>
+                    <span className="card-category">{card.mainSection}</span>
+                    <span className="card-category card-category--topic">{card.topic}</span>
                     <span className={`status-pill status-pill--${card.status}`}>{statusLabel(card.status)}</span>
                     {card.needsVerification && !card.verifiedAt && <span className="verify-pill"><CircleHelp size={13} /> Verify</span>}
                   </div>

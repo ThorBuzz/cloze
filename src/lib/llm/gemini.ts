@@ -93,6 +93,8 @@ const geminiCardSchema = {
         properties: {
           text: { type: "string" },
           extra: { type: "string" },
+          mainSection: { type: "string", enum: ["Internal Medicine", "Surgery", "Obstetrics & Gynecology", "Pediatrics", "Community Health", "Basic Science", "Other"] },
+          topic: { type: "string" },
           paper: { type: "string" },
           discipline: { type: "string" },
           tags: { type: "array", items: { type: "string" } },
@@ -100,7 +102,7 @@ const geminiCardSchema = {
           needsVerification: { type: "boolean" },
           verificationReason: { type: "string" },
         },
-        required: ["text", "extra", "paper", "discipline", "tags", "sourceQuote", "needsVerification"],
+        required: ["text", "extra", "mainSection", "topic", "paper", "discipline", "tags", "sourceQuote", "needsVerification"],
       },
     },
   },

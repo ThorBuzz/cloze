@@ -9,6 +9,7 @@ import { ForgotPasswordPage, SignInPage, SignUpPage, VerifyEmailPage } from "@/p
 const CreatePage = lazy(() => import("@/pages/CreatePage").then((module) => ({ default: module.CreatePage })));
 const DecksPage = lazy(() => import("@/pages/DeckPages").then((module) => ({ default: module.DecksPage })));
 const DeckDetailPage = lazy(() => import("@/pages/DeckPages").then((module) => ({ default: module.DeckDetailPage })));
+const FolderDetailPage = lazy(() => import("@/pages/DeckPages").then((module) => ({ default: module.FolderDetailPage })));
 const HomePage = lazy(() => import("@/pages/HomePage").then((module) => ({ default: module.HomePage })));
 const ReviewPage = lazy(() => import("@/pages/ReviewPage").then((module) => ({ default: module.ReviewPage })));
 const StudyGuidePage = lazy(() => import("@/pages/StudyGuidePage").then((module) => ({ default: module.StudyGuidePage })));
@@ -51,6 +52,7 @@ function AppRoutes() {
         <Route path="/study-guide/:id" element={protectedPage("Study guide", <StudyGuidePage />)} />
         <Route path="/decks" element={protectedPage("Your decks", <DecksPage />)} />
         <Route path="/decks/:id" element={protectedPage("Deck details", <DeckDetailPage />)} />
+        <Route path="/folders/:id" element={protectedPage("Folder", <FolderDetailPage />)} />
         <Route path="/settings" element={protectedPage("Settings", <SettingsPage />)} />
         <Route path="/train" element={protectedPage("Train AI", <TrainPage />)} />
         <Route path="*" element={<LegacyRedirect session={session} />} />

@@ -55,6 +55,8 @@ beforeEach(() => {
   mocks.generateCards.mockReset().mockResolvedValue({ cards: [{
     text: "Severe malaria causes {{c1::coma}}.",
     extra: "- Supports diagnosis",
+    mainSection: "Internal Medicine",
+    topic: "Infectious Diseases",
     paper: "P2",
     discipline: "Medicine",
     tags: ["malaria"],
@@ -73,10 +75,16 @@ describe("generate route providers", () => {
     }));
 
     expect(response.status).toBe(200);
-    const body = await response.json() as { cards: Array<{ lintFlags: string[]; status: string; deckId: string }> };
+    const body = await response.json() as { cards: Array<{ lintFlags: string[]; status: string; deckId: string; mainSection: string; topic: string; boardIds: string[] }> };
     expect(body.cards).toHaveLength(1);
     expect(Array.isArray(body.cards[0].lintFlags)).toBe(true);
-    expect(body.cards[0]).toMatchObject({ status: "accepted", deckId: "inbox" });
+    expect(body.cards[0]).toMatchObject({
+      status: "accepted",
+      deckId: "inbox",
+      mainSection: "Internal Medicine",
+      topic: "Infectious Diseases",
+      boardIds: [],
+    });
   });
 
   it("preserves the full saved source when generating cards from a selected excerpt", async () => {

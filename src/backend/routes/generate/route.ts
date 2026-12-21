@@ -9,7 +9,7 @@ import { ensureDefaultRules } from "@/lib/db";
 
 
 const blueprint = `Ghana MDCG Stage 1 is 200 single-best-answer MCQs. Paper 1 (100): basic and para-clinical sciences. Paper 2 (100): Internal Medicine, Surgery, Obstetrics & Gynaecology, Paediatrics, Community Health. Audience: graduating Ghanaian medical student ready for housemanship. Prioritize Ghanaian/tropical disease context, prevention, rural-to-teaching-hospital decisions, and safe pharmacology. Use USMLE-style single-best-answer reasoning as the design model.`;
-const outputSchema = `Return a JSON object only with a cards array. Every card must have: text (cloze text), extra (2-3 concise markdown bullets), paper (P1 or P2), discipline (Medicine, Surgery, OG, Paeds, CommunityHealth, BasicScience), tags (string array), sourceQuote (exact source passage), needsVerification (boolean), verificationReason (string or null).`;
+const outputSchema = `Return a JSON object only with a cards array. Every card must have: text (cloze text), extra (2-3 concise markdown bullets), mainSection (one of Internal Medicine, Surgery, Obstetrics & Gynecology, Pediatrics, Community Health, Basic Science, Other), topic (a concise, specific subject such as Cardiology or Renal Physiology), paper (P1 or P2), discipline (Medicine, Surgery, OG, Paeds, CommunityHealth, BasicScience), tags (string array), sourceQuote (exact source passage), needsVerification (boolean), verificationReason (string or null). Choose the most specific topic supported by the source, and keep mainSection broad enough to group related topics.`;
 
 function relevance(snippet: string, example: string) {
   const tokens = (value: string) => new Set(value.toLowerCase().match(/[a-z]{4,}/g) ?? []);
@@ -101,7 +101,7 @@ export async function POST(request: Request) {
       }
       const previousCardsSnapshot = await firestore.collection(`users/${userId}/cards`).get();
       const previousCards = previousCardsSnapshot.docs.map((doc) => doc.data()).filter((card): card is { text: string; status: string } => Boolean(card && card.status !== "rejected")) as Array<{ text: string; status: string }>;
-      const createdCards: Array<typeof parsed.data.cards[number] & { id: string; sourceId: string; deckId: string; status: "accepted"; lintFlags: string[]; createdAt: string }> = [];
+      const createdCards: Array<typeof parsed.data.cards[number] & { id: string; sourceId: string; deckId: string; boardIds: string[]; status: "accepted"; lintFlags: string[]; createdAt: string }> = [];
       for (const card of parsed.data.cards) {
         const quoteMatches = normalizeQuote(body.text).includes(normalizeQuote(card.sourceQuote));
         const lintFlags = lintCard(card, [...previousCards, ...createdCards]);
@@ -113,6 +113,7 @@ export async function POST(request: Request) {
           id: randomUUID(),
           sourceId,
           deckId: body.deckId ?? existingSource.deckId ?? "inbox",
+          boardIds: [],
           status: "accepted",
           lintFlags,
           createdAt,
