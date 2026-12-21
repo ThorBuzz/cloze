@@ -41,7 +41,7 @@ function AppRoutes() {
   return (
     <Suspense fallback={<div className="entry-loading"><LoadingState label="Opening your page" /></div>}>
       <Routes>
-        <Route path="/" element={session ? <Navigate to="/home" replace /> : <WelcomePage />} />
+        <Route path="/" element={<WelcomePage session={session} />} />
         <Route path="/sign-in" element={authRoute(<SignInPage />)} />
         <Route path="/sign-up" element={authRoute(<SignUpPage />)} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />

@@ -38,7 +38,7 @@ const exampleCards = [
   },
 ];
 
-export function WelcomePage() {
+export function WelcomePage({ session }) {
   const pageRef = useRef(null);
 
   useEffect(() => {
@@ -71,8 +71,17 @@ export function WelcomePage() {
           <a href="#example-cards">Example cards</a>
         </nav>
         <div className="welcome-nav-actions">
-          <Link className="text-button" to="/sign-in">Log in</Link>
-          <Button as={Link} to="/sign-up" size="small">Start free</Button>
+          {session ? (
+            <>
+              <Link className="text-button" to="/home">Open workspace</Link>
+              <Button as={Link} to="/create" size="small">New study session</Button>
+            </>
+          ) : (
+            <>
+              <Link className="text-button" to="/sign-in">Log in</Link>
+              <Button as={Link} to="/sign-up" size="small">Start free</Button>
+            </>
+          )}
         </div>
       </header>
 
@@ -82,7 +91,9 @@ export function WelcomePage() {
           <h1 data-reveal-01="lines" data-duration="0.8" data-stagger="0.08">Turn lecture notes into a study session that sticks.</h1>
           <p data-reveal-01="words" data-delay="0.1">Upload your material and get a focused refresher, a guided run-through, and ways to test yourself—all built around the source you trust.</p>
           <div className="hero-actions">
-            <Button as={Link} to="/sign-up" size="large">Build your first study session — free <ArrowRight size={18} aria-hidden="true" /></Button>
+            <Button as={Link} to={session ? "/create" : "/sign-up"} size="large">
+              {session ? "Create your study session" : "Build your first study session — free"} <ArrowRight size={18} aria-hidden="true" />
+            </Button>
             <Button as="a" href="#example-cards" variant="secondary" size="large">See example cards</Button>
           </div>
           <p className="hero-trust">No credit card required. Start from notes, slides, or a clinical vignette.</p>
@@ -97,7 +108,9 @@ export function WelcomePage() {
           <h2 id="cards-heading" data-reveal-01="words" data-scroll>Ready to recall? Make cards from your material.</h2>
           <p>Keep cloze cards as a focused way to practice—not another thing to format by hand.</p>
           <div className="cards-showcase-actions">
-            <Button as={Link} to="/sign-up" size="large">Start studying — free</Button>
+            <Button as={Link} to={session ? "/home" : "/sign-up"} size="large">
+              {session ? "Open your workspace" : "Start studying — free"}
+            </Button>
             <Button as="a" href="#example-card-gallery" variant="secondary" size="large">Browse card examples</Button>
           </div>
         </div>
@@ -126,7 +139,9 @@ export function WelcomePage() {
           <h2 data-reveal-01="lines" data-scroll>Your notes can do more than sit in a folder.</h2>
           <p>Build a focused study session from today’s material, then choose how you want to review it.</p>
         </div>
-        <Button as={Link} to="/sign-up" size="large">Create your study session <ArrowRight size={18} aria-hidden="true" /></Button>
+        <Button as={Link} to={session ? "/create" : "/sign-up"} size="large">
+          Create your study session <ArrowRight size={18} aria-hidden="true" />
+        </Button>
       </section>
 
       <footer className="welcome-footer">
