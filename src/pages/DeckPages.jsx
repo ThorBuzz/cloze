@@ -127,6 +127,7 @@ export function DecksPage() {
                   <small>{sourceCounts.get(source.id) ?? 0} cards · {deckNames.get(source.deckId || "inbox") || "Inbox"} · {formatDate(source.createdAt)}</small>
                 </div>
                 <Link to={`/review?sourceId=${encodeURIComponent(source.id)}`} className="source-manager-action">Review</Link>
+                <Link to={`/study-guide/${encodeURIComponent(source.id)}`} className="source-manager-action">Study guide</Link>
                 <button className="icon-button icon-button--danger" aria-label={`Delete ${source.title}`} onClick={() => void deleteSource(source)}><Trash2 size={15} /></button>
               </article>
             ))}

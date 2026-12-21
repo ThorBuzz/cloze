@@ -1,6 +1,6 @@
 # ClozeForge
 
-ClozeForge turns medical study material into source-backed cloze cards for Ghana MDCG Stage 1. Review drafts, save examples and generation rules, organize cards into decks, and export accepted notes for Anki.
+ClozeForge turns medical study material into source-backed cloze cards and lecture study guides for Ghana MDCG Stage 1. Review drafts, save examples and generation rules, organize cards into decks, and export accepted notes for Anki. Study guides organize a source into sections, takeaways, and editable AI-suggested high-yield marks; use kept highlights to make cards or a short quiz.
 
 ## Stack and structure
 
@@ -41,4 +41,4 @@ The Vite build output and Worker entry point are configured in `cloudflare.confi
 - `npm run check:tokens`
 - `npm run build`
 
-Generated cards remain drafts until accepted. Review card text, source quotes, and verification notes before exporting. The app is a study aid, not a clinical reference; verify guideline-specific claims and dosing against current Ghana guidance.
+Generated cards remain drafts until accepted. Review card text, source quotes, and verification notes before exporting. High-yield marks and quizzes are study suggestions grounded in the uploaded source, not a guarantee of exam coverage or a clinical reference; verify guideline-specific claims and dosing against current Ghana guidance. Quiz attempts and scores are not saved.

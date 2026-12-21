@@ -11,6 +11,7 @@ const DecksPage = lazy(() => import("@/pages/DeckPages").then((module) => ({ def
 const DeckDetailPage = lazy(() => import("@/pages/DeckPages").then((module) => ({ default: module.DeckDetailPage })));
 const HomePage = lazy(() => import("@/pages/HomePage").then((module) => ({ default: module.HomePage })));
 const ReviewPage = lazy(() => import("@/pages/ReviewPage").then((module) => ({ default: module.ReviewPage })));
+const StudyGuidePage = lazy(() => import("@/pages/StudyGuidePage").then((module) => ({ default: module.StudyGuidePage })));
 const SettingsPage = lazy(() => import("@/pages/SettingsPage").then((module) => ({ default: module.SettingsPage })));
 const TrainPage = lazy(() => import("@/pages/TrainPage").then((module) => ({ default: module.TrainPage })));
 const WelcomePage = lazy(() => import("@/pages/WelcomePage").then((module) => ({ default: module.WelcomePage })));
@@ -47,6 +48,7 @@ function AppRoutes() {
         <Route path="/home" element={protectedPage("Overview", <HomePage />)} />
         <Route path="/create" element={protectedPage("Create cards", <CreatePage />)} />
         <Route path="/review" element={protectedPage("Review cards", <ReviewPage />)} />
+        <Route path="/study-guide/:id" element={protectedPage("Study guide", <StudyGuidePage />)} />
         <Route path="/decks" element={protectedPage("Your decks", <DecksPage />)} />
         <Route path="/decks/:id" element={protectedPage("Deck details", <DeckDetailPage />)} />
         <Route path="/settings" element={protectedPage("Settings", <SettingsPage />)} />

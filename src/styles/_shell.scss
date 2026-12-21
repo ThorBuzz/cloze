@@ -30,9 +30,10 @@
   width: 31px;
   height: 31px;
   place-items: center;
-  border-radius: 10px;
-  background: $accent;
-  color: white;
+  border: 2px solid $outline;
+  border-radius: 50%;
+  background: $mustard;
+  color: $ink;
   font-family: "Fraunces Variable", Georgia, serif;
   font-size: 1.2rem;
   font-weight: 650;

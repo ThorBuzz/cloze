@@ -79,9 +79,11 @@ export async function POST(request: Request) {
   const requestedSource = body.sourceId
     ? await firestore.collection(`users/${userId}/sources`).doc(body.sourceId).get()
     : null;
-  const sourceId = requestedSource && !requestedSource.exists
-    ? randomUUID()
-    : body.sourceId ?? randomUUID();
+  if (body.sourceId && !requestedSource?.exists) {
+    return Response.json({ error: "Source not found." }, { status: 404 });
+  }
+  const sourceId = body.sourceId ?? randomUUID();
+  const existingSource = requestedSource?.data() ?? {};
   const createdAt = new Date().toISOString();
 
   let lastError = "The model returned invalid card data.";
@@ -119,9 +121,9 @@ export async function POST(request: Request) {
       await firestore.collection(`users/${userId}/sources`).doc(sourceId).set({
         id: sourceId,
         title: body.title ?? "Untitled source",
-        rawText: body.text,
-        deckId: body.deckId ?? "inbox",
-        createdAt,
+        rawText: typeof existingSource.rawText === "string" ? existingSource.rawText : body.text,
+        deckId: existingSource.deckId ?? body.deckId ?? "inbox",
+        createdAt: existingSource.createdAt ?? createdAt,
       }, { merge: true });
       for (const card of createdCards) {
         await firestore.collection(`users/${userId}/cards`).doc(card.id).set({

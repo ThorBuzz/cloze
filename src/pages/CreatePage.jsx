@@ -185,6 +185,29 @@ export function CreatePage() {
     }
   }
 
+  async function generateStudyGuide() {
+    setError("");
+    setBusy(true);
+    setProgress("Organizing lecture sections and high-yield ideas");
+    try {
+      const response = await api("/api/study-guide", {
+        method: "POST",
+        body: JSON.stringify({
+          title: title.trim() || files[0]?.name.replace(/\.[^.]+$/, "") || "Study notes",
+          text: scrubSourceIdentifiers(text),
+          model: model || undefined,
+          provider: settings?.provider || undefined,
+        }),
+      });
+      navigate(`/study-guide/${encodeURIComponent(response.sourceId)}`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "The study guide could not be generated.");
+    } finally {
+      setBusy(false);
+      setProgress("");
+    }
+  }
+
   async function dismissPrivacyReminder() {
     setError("");
     setBusy(true);
@@ -315,7 +338,10 @@ export function CreatePage() {
           {progress && <p className="progress-note"><LoaderCircle size={16} className="loading-spinner" />{progress}</p>}
           <div className="panel-footer">
             <button type="button" className="text-button" onClick={() => setStep("source")}><ArrowLeft size={15} /> Back to source</button>
-            <Button onClick={generateCards} loading={busy}>Generate cards</Button>
+            <div className="create-output-actions">
+              <Button variant="secondary" onClick={generateStudyGuide} loading={busy}>Create study guide</Button>
+              <Button onClick={generateCards} loading={busy}>Generate cards</Button>
+            </div>
           </div>
         </Surface>
       )}

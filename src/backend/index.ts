@@ -7,9 +7,11 @@ import * as extract from "./routes/extract/route";
 import * as generate from "./routes/generate/route";
 import * as gold from "./routes/gold/route";
 import * as health from "./routes/health/route";
+import * as quiz from "./routes/quiz/route";
 import * as rules from "./routes/rules/route";
 import * as settings from "./routes/settings/route";
 import * as sources from "./routes/sources/route";
+import * as studyGuide from "./routes/study-guide/route";
 import * as workspace from "./routes/workspace/route";
 
 interface Env {
@@ -59,6 +61,12 @@ async function handleApiRequest(request: Request) {
   }
   if (pathname === "/api/generate") {
     return method === "POST" ? generate.POST(request) : methodNotAllowed();
+  }
+  if (pathname === "/api/study-guide") {
+    return method === "POST" ? studyGuide.POST(request) : methodNotAllowed();
+  }
+  if (pathname === "/api/quiz") {
+    return method === "POST" ? quiz.POST(request) : methodNotAllowed();
   }
   if (pathname === "/api/gold") {
     return method === "GET" ? gold.GET(request)

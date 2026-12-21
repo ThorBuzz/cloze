@@ -22,8 +22,15 @@ export type GenerateCardsInput = {
   model: string;
 };
 
+export type GenerateJsonInput = {
+  systemPrompt: string;
+  sourceText: string;
+  model: string;
+};
+
 export type CardGenerationProvider = {
   generateCards(input: GenerateCardsInput): Promise<unknown>;
+  generateJson(input: GenerateJsonInput): Promise<unknown>;
 };
 
 export type ExtractTextImage = {

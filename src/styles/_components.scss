@@ -7,15 +7,15 @@
   justify-content: center;
   gap: 8px;
   padding: 0 15px;
-  border: 1px solid transparent;
-  border-radius: 8px;
+  border: 2px solid transparent;
+  border-radius: 999px;
   font-size: 0.84rem;
   font-weight: 650;
   line-height: 1;
   transition: background 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease;
   &:active:not(:disabled) { transform: scale(0.985); }
 }
-.button--primary { background: $accent; color: #fff; &:hover:not(:disabled) { background: $accent-dark; } }
+.button--primary { border-color: $outline; background: $accent; color: #fff; box-shadow: 4px 4px 0 rgba(37, 45, 87, 0.12); &:hover:not(:disabled) { background: $accent-dark; transform: translateY(-1px); } }
 .button--secondary { border-color: $line; background: $surface; color: $ink; &:hover:not(:disabled) { border-color: #c9d4ce; background: #fbfcfb; } }
 .button--ghost { background: transparent; color: #65736d; &:hover:not(:disabled) { background: #f1f5f2; color: $ink; } }
 .button--danger { background: $danger-soft; color: $danger; &:hover:not(:disabled) { background: #ffe3de; } }

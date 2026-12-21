@@ -40,12 +40,72 @@ export const CardSchema = GeneratedCardSchema.extend({
   createdAt: z.string(),
 });
 
+export const StudyGuideSectionSchema = z.object({
+  id: z.string(),
+  title: z.string().min(1).max(160),
+  summary: z.string().min(1).max(600),
+  sourceQuote: z.string().min(1),
+  sourceReference: z.string().nullable(),
+  takeaways: z.array(z.string().min(1).max(300)).min(1).max(5),
+});
+
+export const StudyGuideHighlightSchema = z.object({
+  id: z.string(),
+  sectionId: z.string(),
+  text: z.string().min(1).max(600),
+  rationale: z.string().min(1).max(300),
+  sourceQuote: z.string().min(1),
+  sourceReference: z.string().nullable(),
+  enabled: z.boolean(),
+});
+
+export const StudyGuideSchema = z.object({
+  sections: z.array(StudyGuideSectionSchema).min(1).max(15),
+  highlights: z.array(StudyGuideHighlightSchema).max(30),
+  createdAt: z.string(),
+});
+
+export const GeneratedStudyGuideSchema = z.object({
+  sections: z.array(z.object({
+    title: z.string().min(1).max(160),
+    summary: z.string().min(1).max(600),
+    sourceQuote: z.string().min(1),
+    takeaways: z.array(z.string().min(1).max(300)).min(1).max(5),
+  })).min(1).max(15),
+  highlights: z.array(z.object({
+    sectionTitle: z.string().min(1).max(160),
+    text: z.string().min(1).max(600),
+    rationale: z.string().min(1).max(300),
+    sourceQuote: z.string().min(1),
+  })).max(30),
+});
+
+export const GeneratedQuizSchema = z.object({
+  questions: z.array(z.object({
+    question: z.string().min(1).max(600),
+    choices: z.array(z.string().min(1).max(300)).min(3).max(5),
+    answerIndex: z.number().int().min(0).max(4),
+    explanation: z.string().min(1).max(600),
+    sourceQuote: z.string().min(1),
+  })).min(3).max(10),
+}).superRefine((quiz, context) => {
+  quiz.questions.forEach((question, index) => {
+    if (question.answerIndex >= question.choices.length) {
+      context.addIssue({ code: "custom", path: ["questions", index, "answerIndex"], message: "Answer index must refer to an available choice." });
+    }
+    if (new Set(question.choices.map((choice) => choice.trim().toLowerCase())).size !== question.choices.length) {
+      context.addIssue({ code: "custom", path: ["questions", index, "choices"], message: "Answer choices must be distinct." });
+    }
+  });
+});
+
 export const SourceSchema = z.object({
   id: z.string(),
   deckId: z.string().nullable().optional(),
   title: z.string(),
   rawText: z.string(),
   createdAt: z.string(),
+  studyGuide: StudyGuideSchema.optional(),
 });
 
 export const GoldExampleSchema = z.object({
@@ -78,6 +138,21 @@ export const GenerateRequestSchema = z.object({
   provider: LlmProviderSchema.optional(),
 });
 
+export const StudyGuideRequestSchema = z.object({
+  sourceId: z.string().optional(),
+  title: z.string().trim().min(1).max(120),
+  text: z.string().min(40).max(30000, "Source text must be 30,000 characters or fewer."),
+  model: GenerationModelSchema.optional(),
+  provider: LlmProviderSchema.optional(),
+});
+
+export const QuizRequestSchema = z.object({
+  sourceId: z.string().min(1),
+  highlightIds: z.array(z.string()).min(1).max(30),
+  model: GenerationModelSchema.optional(),
+  provider: LlmProviderSchema.optional(),
+});
+
 export const RulesUpdateSchema = z.object({
   content: z.string().optional(),
   reset: z.boolean().optional(),
@@ -96,6 +171,9 @@ export type Paper = z.infer<typeof PaperSchema>;
 export type Discipline = z.infer<typeof DisciplineSchema>;
 export type Card = z.infer<typeof CardSchema>;
 export type Source = z.infer<typeof SourceSchema>;
+export type StudyGuide = z.infer<typeof StudyGuideSchema>;
+export type StudyGuideSection = z.infer<typeof StudyGuideSectionSchema>;
+export type StudyGuideHighlight = z.infer<typeof StudyGuideHighlightSchema>;
 export type GeneratedCard = z.infer<typeof GeneratedCardSchema>;
 export type GoldExample = z.infer<typeof GoldExampleSchema>;
 export type LlmProvider = z.infer<typeof LlmProviderSchema>;

@@ -2,8 +2,6 @@
 
 @media (max-width: 1050px) {
   .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .stat-card:nth-child(odd) { padding-left: 0; border-left: 0; }
-  .stat-card:nth-child(n + 3) { border-top: 1px solid $line; }
   .decks-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .training-layout { grid-template-columns: 1fr; }
   .hero { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 28px; }
@@ -52,9 +50,9 @@
   .page-header h1 { font-size: 2.05rem; }
   .page-header-actions { width: 100%; }
   .page-header-actions .button { width: 100%; }
-  .welcome-strip { align-items: flex-start; flex-wrap: wrap; padding: 15px 0; }
+  .welcome-strip { align-items: flex-start; flex-wrap: wrap; padding: 15px; }
   .welcome-strip .inline-link { margin-left: 0; }
-  .dashboard-grid, .deck-detail-grid, .create-input-grid, .generation-layout { grid-template-columns: 1fr; }
+  .dashboard-grid, .deck-detail-grid, .create-input-grid, .generation-layout, .study-guide-layout { grid-template-columns: 1fr; }
   .create-input-grid > .field .textarea { min-height: 230px; }
   .generation-layout { gap: 17px; }
   .source-preview p { max-height: 170px; }
@@ -66,6 +64,9 @@
   .deck-cards-panel .section-heading { align-items: center; }
   .source-manager-item { gap: 8px; }
   .source-manager-action { font-size: 0.69rem; }
+  .study-guide-outline { position: static; }
+  .study-guide-outline ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .study-guide-section-heading { align-items: flex-start; }
   .all-cards-item { align-items: flex-start; flex-wrap: wrap; }
   .all-cards-copy { flex-basis: 100%; }
   .review-card { padding: 16px; }
@@ -92,6 +93,10 @@
   .creation-step { padding-right: 10px; margin-right: 10px; font-size: 0.69rem; }
   .panel-footer { align-items: flex-start; flex-direction: column; }
   .panel-footer > .button { width: 100%; }
+  .create-output-actions { width: 100%; flex-direction: column; }
+  .create-output-actions .button { width: 100%; }
+  .study-action-buttons { flex-direction: column; }
+  .study-action-buttons .button { width: 100%; }
   .panel-footer > .text-button { min-height: 34px; }
   .auth-layout { gap: 12px; padding: 16px; }
   .auth-card { padding: 24px 20px; }
