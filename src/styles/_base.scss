@@ -29,11 +29,27 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 a { color: inherit; text-decoration: none; }
 svg { flex: 0 0 auto; }
 
-::selection { color: $ink; background: $mustard; }
+::selection { color: $ink; background: $color-tint; }
 
 :focus-visible {
   outline: 3px solid $coral;
   outline-offset: 3px;
+}
+
+[data-reveal-01] { visibility: hidden; }
+[data-reveal-01] > * { margin-bottom: -0.18em; }
+[data-reveal-01] .word-mask, [data-reveal-01] .char-mask { vertical-align: top; }
+[data-reveal-01] .line-mask,
+[data-reveal-01] .word-mask,
+[data-reveal-01] .char-mask {
+  overflow: clip;
+  overflow-clip-margin: 0.06em;
+}
+[data-reveal-01] .line-mask > *,
+[data-reveal-01] .word-mask > *,
+[data-reveal-01] .char-mask > * {
+  padding-bottom: 0.18em;
+  will-change: transform;
 }
 
 .visually-hidden {

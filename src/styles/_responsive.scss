@@ -5,6 +5,11 @@
   .decks-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .training-layout { grid-template-columns: 1fr; }
   .hero { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 32px; }
+  .welcome-page { padding-right: 28px; padding-left: 28px; }
+  .hero-preview { min-height: 360px; }
+  .card-gallery { margin-right: -28px; margin-left: -28px; }
+  .card-gallery-item { flex-basis: 205px; margin-left: -26px; }
+  .card-gallery-item--3 { flex-basis: 245px; }
   .auth-page { padding: 18px; }
   .auth-layout { gap: 24px; }
   .auth-showcase { padding: 34px; }
@@ -42,6 +47,7 @@
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
     padding: 10px 8px max(10px, env(safe-area-inset-bottom));
+    border-top: 1px solid $night-line;
     border-radius: $r-lg $r-lg 0 0;
     background: $night;
   }
@@ -74,14 +80,30 @@
   .danger-footer { align-items: flex-start; flex-direction: column; }
   .auth-page { padding: 0; }
   .auth-card { align-self: center; padding: 26px 20px; }
-  .welcome-page { padding: 20px 20px 16px; }
-  .hero { min-height: 0; grid-template-columns: 1fr; gap: 36px; padding: 44px 0 48px; }
-  .hero-copy { max-width: 620px; }
-  .hero h1 { font-size: clamp(2.8rem, 11vw, 3.8rem); }
-  .hero-preview { min-height: 280px; padding: 26px; box-shadow: $shadow; }
-  .welcome-features { padding: 12px 0 40px; }
-  .feature-grid { grid-template-columns: 1fr; gap: 18px; }
+  .welcome-page { padding: 0 20px; }
+  .welcome-nav { flex-wrap: wrap; }
+  .welcome-links { display: none; }
+  .hero { min-height: 0; grid-template-columns: 1fr; gap: 32px; padding: 44px 0 52px; }
+  .hero-copy { max-width: 660px; }
+  .hero h1 { font-size: clamp(2.8rem, 8vw, 3.8rem); }
+  .hero-preview { min-height: 300px; padding: 26px; }
+  .cards-showcase { padding-bottom: 48px; }
+  .cards-showcase-heading { margin-bottom: 10px; }
+  .cards-showcase-actions { gap: 10px; }
+  .card-gallery { min-height: 310px; margin-right: -20px; margin-left: -20px; padding-top: 18px; }
+  .card-gallery-item { flex-basis: 150px; margin-left: -22px; }
+  .card-gallery-item--3 { flex-basis: 190px; transform: translateY(-8px); }
+  .card-gallery-item--1, .card-gallery-item--5 { transform: translateY(14px); }
+  .card-gallery-item--2, .card-gallery-item--4 { transform: translateY(6px); }
+  .problem-section { padding: 30px 0 54px; }
+  .problem-grid { grid-template-columns: 1fr; gap: 14px; }
+  .problem-card { min-height: 0; }
+  .welcome-features { padding: 4px 0 48px; }
+  .feature-grid { grid-template-columns: 1fr; gap: 14px; }
   .feature-card { min-height: 0; }
+  .welcome-trust { align-items: flex-start; flex-direction: column; margin-bottom: 38px; padding: 20px; }
+  .final-cta { align-items: flex-start; flex-direction: column; margin-bottom: 34px; }
+  .welcome-footer { align-items: flex-start; }
 }
 
 @media (max-width: 480px) {
@@ -103,14 +125,26 @@
   .filter-tabs { width: 100%; }
   .danger-footer .button { width: 100%; }
   .welcome-page { padding-right: 16px; padding-left: 16px; }
-  .welcome-nav-actions { gap: 12px; }
-  .welcome-nav-actions > .button { min-height: 36px; padding: 0 14px; font-size: 0.8rem; }
+  .welcome-nav-actions { gap: 10px; }
+  .welcome-nav-actions > .button { min-height: 36px; padding: 0 12px; font-size: 0.76rem; }
   .hero { padding-top: 36px; }
-  .hero-copy > p { font-size: 1rem; }
+  .hero-copy > p:not(.hero-kicker) { font-size: 1rem; }
   .hero-actions { align-items: stretch; flex-direction: column; }
   .hero-actions .button { width: 100%; }
-  .hero-secondary { text-align: center; }
   .hero-preview { min-height: 240px; padding: 18px; }
+  .cards-showcase-actions { align-items: stretch; flex-direction: column; }
+  .cards-showcase-actions .button { width: 100%; }
+  .card-gallery-item { flex-basis: 130px; margin-left: -22px; }
+  .card-gallery-item--3 { flex-basis: 160px; }
   .preview-card { padding: 20px; }
+  .preview-card-footer { align-items: flex-start; flex-direction: column; }
+  .welcome-trust ul { gap: 7px; }
+  .welcome-trust li { padding: 6px 9px; font-size: 0.76rem; }
+  .final-cta .button { width: 100%; white-space: normal; }
   .welcome-footer { flex-direction: column; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cloze-blank, .card-gallery-item { transition: none; }
+  .card-gallery-item:hover { transform: none; }
 }

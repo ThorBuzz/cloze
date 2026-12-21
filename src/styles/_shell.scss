@@ -1,10 +1,10 @@
 @use "tokens" as *;
 
-// Dark frame with a cream content panel inset inside it
+// Quiet, light workspace frame
 .app-shell {
   min-height: 100vh;
   padding: 8px 8px 8px 256px;
-  background: $night;
+  background: $cream;
 }
 
 .sidebar {
@@ -15,8 +15,9 @@
   width: 248px;
   flex-direction: column;
   padding: 26px 16px 20px;
+  border-right: 1px solid $night-line;
   background: $night;
-  color: $cream;
+  color: $ink;
 }
 
 .brand {
@@ -30,7 +31,7 @@
   font-weight: 600;
   letter-spacing: -0.02em;
 }
-.sidebar .brand { margin: 0 0 30px 8px; color: $cream; }
+.sidebar .brand { margin: 0 0 30px 8px; color: $ink; }
 
 .brand-mark {
   display: grid;
@@ -40,7 +41,7 @@
   border: $border;
   border-radius: 12px;
   background: $mustard;
-  color: $ink;
+  color: $paper;
   font-family: $font-serif;
   font-size: 1.35rem;
   font-weight: 700;
@@ -60,8 +61,8 @@
   font-weight: 600;
   transition: background 130ms ease, color 130ms ease;
 
-  &:hover { background: $night-2; color: $cream; }
-  &.is-active { background: $mustard; color: $ink; font-weight: 700; }
+  &:hover { background: $night-2; color: $ink; }
+  &.is-active { background: $mustard; color: $paper; font-weight: 700; }
 }
 
 .sidebar-bottom {
@@ -86,10 +87,10 @@
   font-weight: 800;
 }
 .user-summary-text { display: grid; min-width: 0; gap: 2px; }
-.user-summary-text strong { overflow: hidden; color: $cream; font-size: 0.9rem; text-overflow: ellipsis; white-space: nowrap; }
+.user-summary-text strong { overflow: hidden; color: $ink; font-size: 0.9rem; text-overflow: ellipsis; white-space: nowrap; }
 .user-summary-text small { overflow: hidden; color: $night-muted; font-size: 0.78rem; text-overflow: ellipsis; white-space: nowrap; }
 .signout-button { justify-content: flex-start; color: $night-text; }
-.sidebar .button--ghost { color: $night-text; &:hover:not(:disabled) { background: $night-2; color: $cream; } }
+.sidebar .button--ghost { color: $night-text; &:hover:not(:disabled) { background: $night-2; color: $ink; } }
 
 .app-content {
   min-height: calc(100vh - 16px);
@@ -119,7 +120,7 @@
   border: $border;
   border-radius: $r-pill;
   background: $mustard;
-  color: $ink;
+  color: $paper;
   font-size: 0.9rem;
   font-weight: 700;
   transition: transform 120ms ease, box-shadow 120ms ease;

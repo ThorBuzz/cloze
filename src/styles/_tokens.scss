@@ -1,4 +1,4 @@
-// ClozeForge design tokens.
+// Cloze design tokens.
 // Every colour, radius, shadow and font in the app comes from this file.
 
 // Fonts (all three are already installed in package.json)
@@ -6,35 +6,43 @@ $font-sans: "Figtree Variable", "Figtree", system-ui, sans-serif;
 $font-serif: "Fraunces Variable", "Fraunces", Georgia, serif;
 $font-mono: "JetBrains Mono", ui-monospace, monospace;
 
-// Core
-$ink: #1c1b18;
-$ink-soft: #3a3832;
-$muted: #6a665a;
-$cream: #fbf5e6;
-$paper: #fffdf8;
-$line: #1c1b18;
-$divider: rgba(28, 27, 24, 0.14);
-$wash: rgba(28, 27, 24, 0.06);
+// Clinical palette
+$color-primary: #1d4ed8;
+$color-ink: #0f172a;
+$color-tint: #eff6ff;
+$color-surface: #fff;
+$color-muted: #475569;
+$color-border: #e2e8f0;
 
-// Brand
-$mustard: #f4b928;
-$mustard-soft: #fde9a8;
-$coral: #ff6b3d;
-$coral-dark: #d94a1c;
-$coral-soft: #ffd9cb;
+// Core aliases used by existing page styles
+$ink: $color-ink;
+$ink-soft: #334155;
+$muted: $color-muted;
+$cream: $color-surface;
+$paper: $color-surface;
+$line: $color-border;
+$divider: rgba(15, 23, 42, 0.1);
+$wash: $color-tint;
 
-// Pastels
-$lavender: #dcd3fa;
-$sky: #cfe4f8;
-$blush: #f9d5e0;
-$mint: #cfeedd;
+// Brand aliases retained for existing component styles
+$mustard: $color-primary;
+$mustard-soft: $color-tint;
+$coral: $color-primary;
+$coral-dark: #1e40af;
+$coral-soft: #dbeafe;
 
-// Dark shell (sidebar)
-$night: #1c1b18;
-$night-2: #2b2a25;
-$night-line: #3a3832;
-$night-text: #d8d1bd;
-$night-muted: #a49e8a;
+// Supporting tints
+$lavender: $color-tint;
+$sky: $color-tint;
+$blush: $color-tint;
+$mint: #dbeafe;
+
+// Navigation shell
+$night: $color-surface;
+$night-2: $color-tint;
+$night-line: $color-border;
+$night-text: $ink-soft;
+$night-muted: $muted;
 
 // Status
 $green: #1f7a52;
@@ -52,10 +60,10 @@ $r-lg: 20px;
 $r-xl: 28px;
 $r-pill: 999px;
 
-$border: 2px solid $line;
-$border-thin: 1.5px solid $line;
+$border: 1px solid $line;
+$border-thin: 1px solid $line;
 
-// Hard offset shadows give the outlined cards their personality
-$shadow-sm: 2px 2px 0 $ink;
-$shadow: 4px 4px 0 $ink;
-$shadow-lg: 7px 7px 0 $ink;
+// Subtle elevation keeps surfaces distinct without competing with content
+$shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
+$shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+$shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.08);

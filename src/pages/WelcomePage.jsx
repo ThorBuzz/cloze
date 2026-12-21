@@ -1,11 +1,89 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { gsap } from "gsap";
-import { Compass, FileText, Layers3 } from "lucide-react";
+import { ArrowRight, BookOpen, Clock3, FileText, Layers3, Stethoscope } from "lucide-react";
 import { Button } from "@/components/ui";
+import { textReveal01 } from "@/lib/text-reveal-01";
+import pulmonologyCard from "@/components/ui/card-pulmonology.webp";
+import cardiologyCard from "@/components/ui/card-cardiology.webp";
+import pharmacologyCard from "@/components/ui/card-pharmacology.webp";
+import endocrinologyCard from "@/components/ui/card-endocrinology.webp";
+import nephrologyCard from "@/components/ui/card-nephrology.webp";
+
+const problems = [
+  {
+    icon: Clock3,
+    title: "Manual card-making burns out your block.",
+    text: "Formatting Anki syntax and hunting for high-yield phrasing eats the time you should spend actually testing yourself.",
+  },
+  {
+    icon: BookOpen,
+    title: "Passive highlighting fades before exam day.",
+    text: "Rereading dense slides feels productive until a vignette forces you to pull the exact mechanism from memory.",
+  },
+  {
+    icon: Stethoscope,
+    title: "Generic AI tools miss the clinical clue.",
+    text: "Standard summarizers spit out trivia. Cloze targets the differentiating findings, next best steps, and drug mechanisms examiners actually test.",
+  },
+];
+
+const steps = [
+  {
+    icon: FileText,
+    number: "01",
+    title: "Drop in your material",
+    text: "Upload lecture slides, type a topic, or paste raw notes from any organ system.",
+  },
+  {
+    icon: Layers3,
+    number: "02",
+    title: "Get clinical cloze cards",
+    text: "Cloze structures each fact around high-yield phrasing, keeping context intact while hiding the exact answer you need to recall.",
+  },
+  {
+    icon: BookOpen,
+    number: "03",
+    title: "Review without the clutter",
+    text: "Study in a distraction-free blue-and-white interface built for speed, not streaks or confetti.",
+  },
+];
+
+const exampleCards = [
+  {
+    topic: "Pulmonology",
+    src: pulmonologyCard,
+    alt: "Pulmonology: SVC syndrome is most often caused by lung cancer. Card 1 of 5.",
+  },
+  {
+    topic: "Cardiology",
+    src: cardiologyCard,
+    alt: "Cardiology: Aortic stenosis produces a crescendo-decrescendo systolic murmur. Card 2 of 5.",
+  },
+  {
+    topic: "Pharmacology",
+    src: pharmacologyCard,
+    alt: "Pharmacology: Loop diuretics block the sodium-potassium-two-chloride cotransporter. Card 3 of 5.",
+  },
+  {
+    topic: "Endocrinology",
+    src: endocrinologyCard,
+    alt: "Endocrinology: Primary aldosteronism suppresses plasma renin. Card 4 of 5.",
+  },
+  {
+    topic: "Nephrology",
+    src: nephrologyCard,
+    alt: "Nephrology: Nephrotic syndrome increases thrombosis risk through urinary loss of antithrombin III. Card 5 of 5.",
+  },
+];
 
 export function WelcomePage() {
   const pageRef = useRef(null);
+
+  useEffect(() => {
+    if (!pageRef.current) return undefined;
+    return textReveal01(pageRef.current);
+  }, []);
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
@@ -25,48 +103,117 @@ export function WelcomePage() {
   return (
     <main className="welcome-page" ref={pageRef}>
       <header className="welcome-nav">
-        <Link className="brand" to="/">
-          <span className="brand-mark">C</span><span>ClozeForge</span>
+        <Link className="brand" to="/" aria-label="Cloze home">
+          <span className="brand-mark brand-mark--symbol" aria-hidden="true"><Layers3 size={22} /></span><span>Cloze</span>
         </Link>
+        <nav className="welcome-links" aria-label="Main navigation">
+          <a href="#features">Features</a>
+          <a href="#how-it-works">How it works</a>
+          <a href="#example-cards">Example Cards</a>
+        </nav>
         <div className="welcome-nav-actions">
-          <Link className="text-button" to="/sign-in">Sign in</Link>
-          <Button as={Link} to="/sign-up" size="small">Get started</Button>
+          <Link className="text-button" to="/sign-in">Log in</Link>
+          <Button as={Link} to="/sign-up" size="small">Start free</Button>
         </div>
       </header>
 
       <section className="hero">
         <div className="hero-copy">
-          <span className="hero-kicker"><Compass size={15} aria-hidden="true" /> Your next study path</span>
-          <h1>Turn notes into<br /><span>review cards.</span></h1>
-          <p>Turn your study material into focused cloze cards. Check every draft against its source, then keep the cards you trust.</p>
+          <p className="hero-kicker">Clinical active recall, simplified</p>
+          <h1 data-reveal-01="lines" data-duration="0.8" data-stagger="0.08">Stop losing hours turning lecture notes into flashcards.</h1>
+          <p data-reveal-01="words" data-delay="0.1">Paste your PDFs, notes, or clinical vignettes and get exam-ready, USMLE-style cloze deletions in seconds—built so you spend your study block recalling, not formatting.</p>
           <div className="hero-actions">
-            <Button as={Link} to="/sign-up" size="large">Create your workspace</Button>
-            <Link to="/sign-in" className="hero-secondary">I already have an account</Link>
+            <Button as={Link} to="/sign-up" size="large">Create your first deck — free <ArrowRight size={18} aria-hidden="true" /></Button>
+            <Button as="a" href="#example-cards" variant="secondary" size="large">See sample deck</Button>
           </div>
-          <p className="hero-trust">Your source stays with you. Review every card before export.</p>
+          <p className="hero-trust">No credit card required. Export or review directly in your browser.</p>
         </div>
 
-        <JourneyPreview />
+        <ExampleCard />
       </section>
 
-      <section className="welcome-features">
-        <div className="welcome-features-heading">
-          <h2>One clear path from source to review.</h2>
+      <section className="cards-showcase" id="example-cards" aria-labelledby="cards-heading">
+        <div className="cards-showcase-heading">
+          <span className="cards-showcase-badge"><Layers3 size={16} aria-hidden="true" /> Cloze</span>
+          <h2 id="cards-heading" data-reveal-01="words" data-scroll>Big ideas. Ready to recall.</h2>
+          <p>Clinical facts become focused prompts, with just the key detail hidden.</p>
+          <div className="cards-showcase-actions">
+            <Button as={Link} to="/sign-up" size="large">Start generating — free</Button>
+            <Button as="a" href="#example-card-gallery" variant="secondary" size="large">See examples</Button>
+          </div>
+        </div>
+        <div className="card-gallery" id="example-card-gallery" role="list" aria-label="A collection of example medical cloze cards">
+          {exampleCards.map((card, index) => (
+            <figure className={`card-gallery-item card-gallery-item--${index + 1}`} key={card.topic} role="listitem">
+              <img src={card.src} alt={card.alt} width="960" height="1280" loading="lazy" decoding="async" />
+            </figure>
+          ))}
+        </div>
+      </section>
+
+      <section className="problem-section" id="features" aria-labelledby="problem-heading">
+        <div className="section-intro">
+          <p className="section-eyebrow">Make every study block count</p>
+          <h2 id="problem-heading" data-reveal-01="lines" data-scroll>Every hour spent copying notes is an hour lost to active recall.</h2>
+        </div>
+        <div className="problem-grid">
+          {problems.map((problem) => <ProblemCard key={problem.title} {...problem} />)}
+        </div>
+      </section>
+
+      <section className="welcome-features" id="how-it-works" aria-labelledby="how-heading">
+        <div className="section-intro">
+          <p className="section-eyebrow">A clearer path from notes to recall</p>
+          <h2 id="how-heading" data-reveal-01="lines" data-scroll>How it works</h2>
         </div>
         <div className="feature-grid">
-          <Feature icon={FileText} number="01" title="Start with your notes" text="Paste text or bring in a PDF, slides, or a document." tone="yellow" />
-          <Feature icon={Compass} number="02" title="Shape focused prompts" text="Set your rules, then inspect every draft against its source." tone="blue" />
-          <Feature icon={Layers3} number="03" title="Keep what you trust" text="Refine cards, organize decks, and export accepted notes to Anki." tone="lavender" />
+          {steps.map((step) => <StepCard key={step.number} {...step} />)}
         </div>
       </section>
-      <footer className="welcome-footer"><span>ClozeForge</span><span>Study aid only. Check current clinical guidance before relying on it.</span></footer>
+
+      <section className="welcome-trust" aria-label="Exam preparation">
+        <p>Built for medical students preparing for</p>
+        <ul>
+          <li>Step 1</li>
+          <li>Step 2 CK</li>
+          <li>Shelf exams</li>
+          <li>Clinical rotations</li>
+        </ul>
+      </section>
+
+      <section className="final-cta">
+        <div>
+          <p className="section-eyebrow">Start with what you studied today</p>
+          <h2 data-reveal-01="lines" data-scroll>Don't carry unreviewed notes into your next block.</h2>
+          <p>Turn today's lectures into clean, testable cloze decks in under a minute.</p>
+        </div>
+        <Button as={Link} to="/sign-up" size="large">Get started with Cloze <ArrowRight size={18} aria-hidden="true" /></Button>
+      </section>
+
+      <footer className="welcome-footer">
+        <div className="footer-brand">
+          <span className="brand-mark brand-mark--symbol" aria-hidden="true"><Layers3 size={20} /></span>
+          <span><strong>Cloze</strong><small>— Clinical active recall, simplified.</small></span>
+        </div>
+        <p className="footer-links">Privacy · Terms · Support</p>
+      </footer>
     </main>
   );
 }
 
-function Feature({ icon: Icon, number, title, text, tone }) {
+function ProblemCard({ icon: Icon, title, text }) {
   return (
-    <article className={`feature-card feature-card--${tone}`}>
+    <article className="problem-card">
+      <span className="problem-icon"><Icon size={19} strokeWidth={1.8} aria-hidden="true" /></span>
+      <h3>{title}</h3>
+      <p>{text}</p>
+    </article>
+  );
+}
+
+function StepCard({ icon: Icon, number, title, text }) {
+  return (
+    <article className="feature-card">
       <div className="feature-card-top">
         <span className="feature-icon"><Icon size={18} strokeWidth={1.8} aria-hidden="true" /></span>
         <span className="feature-number">{number}</span>
@@ -77,42 +224,45 @@ function Feature({ icon: Icon, number, title, text, tone }) {
   );
 }
 
-function JourneyPreview() {
+function ExampleCard() {
+  const [answersRevealed, setAnswersRevealed] = useState(false);
+  const clozeClass = answersRevealed ? "cloze-blank is-revealed" : "cloze-blank";
+
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setAnswersRevealed(true);
+      return undefined;
+    }
+
+    let timeoutId;
+    const revealAnswers = () => {
+      setAnswersRevealed(true);
+      timeoutId = window.setTimeout(coverAnswers, 1500);
+    };
+    const coverAnswers = () => {
+      setAnswersRevealed(false);
+      timeoutId = window.setTimeout(revealAnswers, 2000);
+    };
+
+    timeoutId = window.setTimeout(revealAnswers, 1800);
+    return () => window.clearTimeout(timeoutId);
+  }, []);
+
   return (
-    <div className="hero-preview" aria-label="Illustrated study journey with an example ClozeForge card">
-      <svg className="journey-art" viewBox="0 0 620 430" role="img" aria-label="A study path crossing a colorful illustrated landscape">
-        <defs>
-          <linearGradient id="journey-sky" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#dce9fa" />
-            <stop offset="1" stopColor="#f7dfb5" />
-          </linearGradient>
-        </defs>
-        <rect width="620" height="430" rx="24" fill="url(#journey-sky)" />
-        <circle cx="510" cy="82" r="38" fill="#f4c95d" />
-        <path d="M0 276L95 184l88 76 99-124 118 140 88-96 132 118v132H0z" fill="#7da6c8" />
-        <path d="M0 310l118-82 82 55 97-92 112 107 82-61 129 98v95H0z" fill="#667caf" />
-        <path d="M0 347c104-60 184-23 264 12 78 34 143 12 356-56v127H0z" fill="#4f668f" />
-        <path d="M0 378c97-32 177 20 272 12 96-8 165-76 348-51v91H0z" fill="#93b6a0" />
-        <path d="M73 392c75-65 132-70 190-58 59 12 74 44 123 41 64-4 84-53 161-65" fill="none" stroke="#f4ead4" strokeWidth="16" strokeLinecap="round" />
-        <path d="M73 392c75-65 132-70 190-58 59 12 74 44 123 41 64-4 84-53 161-65" fill="none" stroke="#252d57" strokeWidth="3" strokeLinecap="round" strokeDasharray="7 11" />
-        <g fill="#fffaf0" stroke="#252d57" strokeWidth="3">
-          <circle cx="98" cy="130" r="19" />
-          <circle cx="124" cy="130" r="25" />
-          <circle cx="151" cy="136" r="17" />
-        </g>
-        <g fill="#fffaf0" stroke="#252d57" strokeWidth="3">
-          <circle cx="421" cy="68" r="17" />
-          <circle cx="445" cy="70" r="23" />
-          <circle cx="469" cy="74" r="15" />
-        </g>
-      </svg>
-      <div className="preview-card">
-        <p className="preview-card-context"><span /> Example cloze card</p>
-        <p className="preview-card-question">A loud P2 may indicate <mark>pulmonary hypertension</mark>.</p>
-        <p className="preview-card-footer">One focused recall prompt</p>
-      </div>
-      <span className="journey-label journey-label--source">Source</span>
-      <span className="journey-label journey-label--review">Review</span>
-    </div>
+    <section className="hero-preview" aria-label="Example cloze card">
+      <article className="preview-card">
+        <p className="preview-card-context">USMLE-style clinical vignette</p>
+        <p className="preview-card-question">
+          A 62-year-old man with a 40-pack-year history presents with dull chest pain and facial plethora. On exam, JVD is elevated and non-pulsatile. The most likely diagnosis is{" "}
+          <span className={clozeClass} aria-label={answersRevealed ? "SVC" : "blank"}>{answersRevealed ? "[ SVC ]" : "[ ... ]"}</span>
+          {" "}syndrome, most commonly caused by{" "}
+          <span className={clozeClass} aria-label={answersRevealed ? "small cell lung cancer" : "blank"}>{answersRevealed ? "[ small cell lung cancer ]" : "[ ... ]"}</span>.
+        </p>
+        <div className="preview-card-footer">
+          <span>Recall the syndrome and its common cause</span>
+          <span className="auto-reveal-label"><span aria-hidden="true" />Auto-revealing sample</span>
+        </div>
+      </article>
+    </section>
   );
 }
