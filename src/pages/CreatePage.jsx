@@ -156,7 +156,7 @@ export function CreatePage() {
   async function generateCards() {
     setError("");
     setBusy(true);
-    setProgress("Creating focused cards from your source");
+    setProgress("Creating source-grounded study cards");
     try {
       const response = await api("/api/generate", {
         method: "POST",
@@ -342,7 +342,7 @@ export function CreatePage() {
             <button type="button" className="text-button" onClick={() => setStep("source")}><ArrowLeft size={15} /> Back to source</button>
             <div className="create-output-actions">
               <Button onClick={generateStudyGuide} loading={busy}>Create study guide</Button>
-              <Button variant="secondary" onClick={generateCards} loading={busy}>Generate cloze cards</Button>
+              <Button variant="secondary" onClick={generateCards} loading={busy}>Generate study cards</Button>
             </div>
           </div>
         </Surface>
@@ -352,6 +352,23 @@ export function CreatePage() {
         <Surface className="complete-panel">
           <h2>{result?.cards?.length ?? 0} {result?.cards?.length === 1 ? "card" : "cards"} saved to {selectedDeck?.name || "your deck"}.</h2>
           <p>Your cards are ready to use. Edit or delete anything you don't want.</p>
+          {result?.rejectedCards?.length > 0 && (
+            <p className="notice" role="status">
+              {result.rejectedCards.length} generated {result.rejectedCards.length === 1 ? "card was" : "cards were"} skipped because they did not pass source and format checks.
+            </p>
+          )}
+          {result?.recap && (
+            <section className="generation-recap" aria-label="Generation recap">
+              <h3>{result.recap.title}</h3>
+              <p>{result.recap.coreTakeaway}</p>
+              {result.recap.pearls.length > 0 && (
+                <ul>{result.recap.pearls.map((pearl, index) => <li key={`${pearl.text}-${index}`}>{pearl.text}</li>)}</ul>
+              )}
+            </section>
+          )}
+          {result?.recapWarnings?.length > 0 && (
+            <p className="field-hint" role="status">{result.recapWarnings[0]}</p>
+          )}
           <div className="complete-actions">
             <Button onClick={() => navigate(`/review?sourceId=${encodeURIComponent(result?.sourceId || "")}&status=all`)}>Manage saved cards</Button>
             <Button as={Link} to={`/decks/${encodeURIComponent(selectedDeckId)}`} variant="secondary">Open deck</Button>

@@ -99,7 +99,11 @@ export function ReviewPage() {
   }, []);
 
   function saveEdit(card) {
-    updateCard(card.id, { text: editText, extra: editExtra }, "Card changes saved.");
+    updateCard(card.id, {
+      text: editText,
+      extra: editExtra,
+      ...(card.formatData ? { format: null, formatData: null } : {}),
+    }, "Card changes saved.");
   }
 
   const saveExample = useCallback(async (card) => {
@@ -228,6 +232,7 @@ export function ReviewPage() {
                     <span className="card-number">Card {index + 1}</span>
                     <span className="card-category">{card.mainSection}</span>
                     <span className="card-category card-category--topic">{card.topic}</span>
+                    {card.format && card.format !== "cloze" && <span className="card-category">{card.format.replaceAll("_", " ")}</span>}
                     <span className={`status-pill status-pill--${card.status}`}>{statusLabel(card.status)}</span>
                     {card.needsVerification && !card.verifiedAt && <span className="verify-pill"><CircleHelp size={13} /> Verify</span>}
                   </div>

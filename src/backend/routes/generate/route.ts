@@ -1,15 +1,15 @@
 import { resolveCardGeneration, ProviderError } from "@/lib/llm";
 import { randomUUID } from "node:crypto";
 import { firestoreForToken } from "@/lib/firestore-rest";
-import { GenerateRequestSchema, GeneratedCardsSchema } from "@/lib/schemas";
-import { lintCard } from "@/lib/cloze";
+import { GenerateRequestSchema } from "@/lib/schemas";
+import { generatedCardLintFlags, parseGeneration } from "@/lib/card-generation";
 import { getRequestSession } from "@/lib/session";
 import { generationRateLimiter } from "@/lib/rate-limit";
 import { ensureDefaultRules } from "@/lib/db";
 
 
 const blueprint = `Ghana MDCG Stage 1 is 200 single-best-answer MCQs. Paper 1 (100): basic and para-clinical sciences. Paper 2 (100): Internal Medicine, Surgery, Obstetrics & Gynaecology, Paediatrics, Community Health. Audience: graduating Ghanaian medical student ready for housemanship. Prioritize Ghanaian/tropical disease context, prevention, rural-to-teaching-hospital decisions, and safe pharmacology. Use USMLE-style single-best-answer reasoning as the design model.`;
-const outputSchema = `Return a JSON object only with a cards array. Every card must have: text (cloze text), extra (2-3 concise markdown bullets), mainSection (one of Internal Medicine, Surgery, Obstetrics & Gynecology, Pediatrics, Community Health, Basic Science, Other), topic (a concise, specific subject such as Cardiology or Renal Physiology), paper (P1 or P2), discipline (Medicine, Surgery, OG, Paeds, CommunityHealth, BasicScience), tags (string array), sourceQuote (exact source passage), needsVerification (boolean), verificationReason (string or null). Choose the most specific topic supported by the source, and keep mainSection broad enough to group related topics.`;
+const outputSchema = `Return a strict JSON object with exactly "cards" and "recap". Return 1-20 cards, each using exactly one of these formats: cloze, vignette_action, mechanism_why, contrast_lookup. Every card must include: ref (unique short label such as k1), topic, specialty, mainSection (Internal Medicine, Surgery, Obstetrics & Gynecology, Pediatrics, Community Health, Basic Science, Other), examAngle (paper_1, paper_2, both), lens (mechanism, classic_presentation, next_best_step, pharmacology, prevention_community), sourceQuote (verbatim passage of at least 10 characters), needsVerification, verificationReason (string or null), and extra { whyItFits, distractorComparison (string or null), mechanism (string or null) }. Format-specific fields: cloze requires clozeText with {{c1::...}} syntax using only c1-c3; vignette_action requires vignette, question, concise answer (8 words or fewer), ifUnstable (string or null); mechanism_why requires question, causalChain (2-6 ordered links), concise answer (8 words or fewer); contrast_lookup requires entityA, entityB, rows (1-6 objects with attribute, a, b), and concise pivot (8 words or fewer). Use the cloze formats that best fit the source. Never output ordering_steps or error_spot. recap must be null or { title, coreTakeaway, pearls }, where each pearl has text, a verbatim sourceQuote, and cardRefs containing refs from cards in this response only. Do not invent additional fields or unsupported facts.`;
 
 function relevance(snippet: string, example: string) {
   const tokens = (value: string) => new Set(value.toLowerCase().match(/[a-z]{4,}/g) ?? []);
@@ -17,14 +17,6 @@ function relevance(snippet: string, example: string) {
   const exampleTokens = tokens(example);
   const shared = [...sourceTokens].filter((token) => exampleTokens.has(token)).length;
   return shared / Math.max(1, Math.sqrt(sourceTokens.size * exampleTokens.size));
-}
-
-function normalizeQuote(value: string) {
-  return value
-    .replace(/[‘’]/g, "'")
-    .replace(/[“”]/g, '"')
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 export async function POST(request: Request) {
@@ -68,7 +60,7 @@ export async function POST(request: Request) {
     `Example ${index + 1}\nInput: ${example.inputSnippet}\nCard: ${example.cardText}\nExtra: ${example.cardExtra}`,
   ).join("\n\n");
   const systemPrompt = [
-    "You are ClozeForge, a precise medical flashcard editor. Use only facts supported by the provided source.",
+    "You are ClozeForge, a precise medical study-card editor. Use only facts supported by the provided source.",
     `EXAM BLUEPRINT\n${blueprint}`,
     `ACTIVE RULES\n${activeRules.content}`,
     `GOLD EXAMPLES\n${examplesPrompt || "No examples saved yet."}`,
@@ -94,25 +86,31 @@ export async function POST(request: Request) {
         systemPrompt: `${systemPrompt}${attempt ? "\n\nPrevious output failed validation. Correct it and return JSON only." : ""}`,
         sourceText: body.text,
       });
-      const parsed = GeneratedCardsSchema.safeParse(raw);
-      if (!parsed.success) {
-        lastError = `Generated cards did not match the required format: ${parsed.error.issues[0]?.message ?? "invalid response"}`;
+      let parsed: ReturnType<typeof parseGeneration>;
+      try {
+        parsed = parseGeneration(raw, body.text, sourceId);
+      } catch (error) {
+        lastError = `Generated cards did not match the required format: ${error instanceof Error ? error.message : "invalid response"}`;
         continue;
       }
+      if (!parsed.cards.length) {
+        lastError = `No cards passed validation. ${parsed.rejected[0]?.problems.join("; ") ?? "The model returned no usable cards."}`;
+        continue;
+      }
+      const cardDeckId = typeof body.deckId === "string"
+        ? body.deckId
+        : typeof existingSource.deckId === "string" ? existingSource.deckId : "inbox";
+      const sourceDeckId = typeof existingSource.deckId === "string"
+        ? existingSource.deckId
+        : typeof body.deckId === "string" ? body.deckId : "inbox";
       const previousCardsSnapshot = await firestore.collection(`users/${userId}/cards`).get();
       const previousCards = previousCardsSnapshot.docs.map((doc) => doc.data()).filter((card): card is { text: string; status: string } => Boolean(card && card.status !== "rejected")) as Array<{ text: string; status: string }>;
-      const createdCards: Array<typeof parsed.data.cards[number] & { id: string; sourceId: string; deckId: string; boardIds: string[]; status: "accepted"; lintFlags: string[]; createdAt: string }> = [];
-      for (const card of parsed.data.cards) {
-        const quoteMatches = normalizeQuote(body.text).includes(normalizeQuote(card.sourceQuote));
-        const lintFlags = lintCard(card, [...previousCards, ...createdCards]);
-        if (!quoteMatches) lintFlags.push("Source quote not found in source");
+      const createdCards: Array<typeof parsed.cards[number] & { deckId: string; boardIds: string[]; status: "accepted"; lintFlags: string[]; createdAt: string }> = [];
+      for (const card of parsed.cards) {
+        const lintFlags = generatedCardLintFlags(card, [...previousCards, ...createdCards]);
         createdCards.push({
           ...card,
-          needsVerification: card.needsVerification || !quoteMatches,
-          verificationReason: quoteMatches ? card.verificationReason : "Source quote could not be matched",
-          id: randomUUID(),
-          sourceId,
-          deckId: body.deckId ?? existingSource.deckId ?? "inbox",
+          deckId: cardDeckId,
           boardIds: [],
           status: "accepted",
           lintFlags,
@@ -123,8 +121,9 @@ export async function POST(request: Request) {
         id: sourceId,
         title: body.title ?? "Untitled source",
         rawText: typeof existingSource.rawText === "string" ? existingSource.rawText : body.text,
-        deckId: existingSource.deckId ?? body.deckId ?? "inbox",
+        deckId: sourceDeckId,
         createdAt: existingSource.createdAt ?? createdAt,
+        recap: parsed.recap,
       }, { merge: true });
       for (const card of createdCards) {
         await firestore.collection(`users/${userId}/cards`).doc(card.id).set({
@@ -133,7 +132,15 @@ export async function POST(request: Request) {
           lintFlags: card.lintFlags,
         });
       }
-      return Response.json({ cards: createdCards, sourceId, systemPrompt, injectedExamples: selectedExamples });
+      return Response.json({
+        cards: createdCards,
+        sourceId,
+        recap: parsed.recap,
+        rejectedCards: parsed.rejected,
+        recapWarnings: parsed.recapWarnings,
+        systemPrompt,
+        injectedExamples: selectedExamples,
+      });
     } catch (error) {
       if (error instanceof ProviderError) {
         if (error.status && error.status >= 400 && error.status < 500) {

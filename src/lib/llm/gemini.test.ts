@@ -1,3 +1,4 @@
+
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createGeminiProvider, ProviderError } from "./gemini";
 import { DEFAULT_LLM_MODELS, LLM_MODELS } from "./provider";
@@ -16,31 +17,39 @@ afterEach(() => {
 describe("Gemini REST adapter", () => {
   it("returns parsed JSON for a successful candidate", async () => {
     const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      candidates: [{ finishReason: "STOP", content: { parts: [{ text: '{"cards":[{"text":"x","extra":"y","mainSection":"Internal Medicine","topic":"Cardiology","paper":"P1","discipline":"Medicine","tags":[],"sourceQuote":"q","needsVerification":false}]}' }] } }],
+      candidates: [{ finishReason: "STOP", content: { parts: [{ text: '{"cards":[{"ref":"k1","format":"cloze","clozeText":"SVC syndrome causes {{c1::facial edema}}.","topic":"SVC syndrome","specialty":"Internal Medicine","mainSection":"Internal Medicine","examAngle":"paper_2","lens":"classic_presentation","sourceQuote":"Elevated non-pulsatile JVD with facial edema.","needsVerification":false,"verificationReason":null,"extra":{"whyItFits":"The clinical findings fit.","distractorComparison":null,"mechanism":null}}],"recap":null}' }] } }],
     }), { status: 200, headers: { "content-type": "application/json" } }));
     vi.stubGlobal("fetch", fetch);
 
     const result = await createGeminiProvider("test-key").generateCards(input);
     expect(result).toEqual({ cards: [{
-      text: "x", extra: "y", mainSection: "Internal Medicine", topic: "Cardiology", paper: "P1", discipline: "Medicine", tags: [], sourceQuote: "q",
-      needsVerification: false, verificationReason: null,
-    }] });
+      ref: "k1", format: "cloze", clozeText: "SVC syndrome causes {{c1::facial edema}}.", topic: "SVC syndrome",
+      specialty: "Internal Medicine", mainSection: "Internal Medicine", examAngle: "paper_2", lens: "classic_presentation",
+      sourceQuote: "Elevated non-pulsatile JVD with facial edema.", needsVerification: false, verificationReason: null,
+      extra: { whyItFits: "The clinical findings fit.", distractorComparison: null, mechanism: null },
+    }], recap: null });
     const [url, options] = fetch.mock.calls[0];
     expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent");
     const body = JSON.parse(options.body as string) as {
       systemInstruction: { parts: Array<{ text: string }> };
       contents: Array<{ role: string; parts: Array<{ text: string }> }>;
-      generationConfig: { responseMimeType: string; responseJsonSchema: { properties: { cards: { items: { properties: Record<string, { type: string }>; required: string[] }; }; }; required: string[] }; responseSchema?: unknown };
+      generationConfig: { responseMimeType: string; responseJsonSchema: Record<string, unknown>; responseSchema?: unknown };
     };
     expect(body.systemInstruction).toEqual({ parts: [{ text: input.systemPrompt }] });
     expect(body.contents).toEqual([{ role: "user", parts: [{ text: `SOURCE MATERIAL\n${input.sourceText}` }] }]);
     expect(body.generationConfig.responseMimeType).toBe("application/json");
-    expect(body.generationConfig.responseJsonSchema.properties.cards.items.properties.verificationReason.type).toBe("string");
-    expect(body.generationConfig.responseJsonSchema.required).not.toContain("verificationReason");
-    expect(body.generationConfig.responseJsonSchema.properties.cards.items.properties.paper).toEqual({ type: "string" });
-    expect(body.generationConfig.responseJsonSchema.properties.cards.items.properties.discipline).toEqual({ type: "string" });
-    expect(body.generationConfig.responseJsonSchema.properties.cards.items.required).toContain("mainSection");
-    expect(body.generationConfig.responseJsonSchema.properties.cards.items.required).toContain("topic");
+    const schema = JSON.stringify(body.generationConfig.responseJsonSchema);
+    expect(schema).toContain('"anyOf"');
+    expect(schema).not.toContain('"oneOf"');
+    expect(schema).toContain('"enum":["cloze"]');
+    expect(schema).not.toContain('"const"');
+    expect(schema).not.toContain('"$schema"');
+    expect(schema).toContain('"vignette_action"');
+    expect(schema).toContain('"mechanism_why"');
+    expect(schema).toContain('"contrast_lookup"');
+    expect(schema).toContain('"maxItems":20');
+    expect(schema).not.toContain('"ordering_steps"');
+    expect(schema).not.toContain('"error_spot"');
     expect(body.generationConfig.responseSchema).toBeUndefined();
   });
 

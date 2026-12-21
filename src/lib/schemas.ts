@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { LLM_MODEL_IDS } from "@/lib/llm/provider";
 
-export const PaperSchema = z.enum(["P1", "P2"]);
+export const PaperSchema = z.enum(["P1", "P2", "Both"]);
 export const DisciplineSchema = z.enum([
   "Medicine",
   "Surgery",
@@ -9,6 +9,7 @@ export const DisciplineSchema = z.enum([
   "Paeds",
   "CommunityHealth",
   "BasicScience",
+  "Other",
 ]);
 export const StatusSchema = z.enum(["draft", "accepted", "rejected"]);
 export const CardMainSectionSchema = z.enum([
@@ -20,8 +21,168 @@ export const CardMainSectionSchema = z.enum([
   "Basic Science",
   "Other",
 ]);
+export const CardFormatSchema = z.enum([
+  "cloze",
+  "vignette_action",
+  "mechanism_why",
+  "contrast_lookup",
+  "ordering_steps",
+  "error_spot",
+]);
+export const ALL_FORMATS = CardFormatSchema.options;
+export const V1_FORMATS = [
+  "cloze",
+  "vignette_action",
+  "mechanism_why",
+  "contrast_lookup",
+] as const satisfies readonly z.infer<typeof CardFormatSchema>[];
+export const ExamAngleSchema = z.enum(["paper_1", "paper_2", "both"]);
+export const CardLensSchema = z.enum([
+  "mechanism",
+  "classic_presentation",
+  "next_best_step",
+  "pharmacology",
+  "prevention_community",
+]);
+export const MAX_GENERATED_CARD_COUNT = 20;
 export const LlmProviderSchema = z.enum(["anthropic", "gemini"]);
 export const GenerationModelSchema = z.enum(LLM_MODEL_IDS);
+
+const generatedText = z.string().trim().min(1).max(4000);
+const modelCardBase = {
+  ref: z.string().trim().min(1).max(40),
+  topic: z.string().trim().min(1).max(80),
+  specialty: z.string().trim().min(1).max(80),
+  mainSection: CardMainSectionSchema,
+  examAngle: ExamAngleSchema,
+  lens: CardLensSchema,
+  sourceQuote: z.string().trim().min(10).max(1500),
+  needsVerification: z.boolean(),
+  verificationReason: z.string().max(500).nullable(),
+  extra: z.strictObject({
+    whyItFits: generatedText,
+    distractorComparison: z.string().max(1000).nullable(),
+    mechanism: z.string().max(1000).nullable(),
+  }),
+};
+
+const cardContentSchemas = {
+  cloze: z.strictObject({
+    format: z.literal("cloze"),
+    clozeText: generatedText,
+  }),
+  vignette_action: z.strictObject({
+    format: z.literal("vignette_action"),
+    vignette: generatedText,
+    question: generatedText,
+    answer: generatedText,
+    ifUnstable: z.string().max(1000).nullable(),
+  }),
+  mechanism_why: z.strictObject({
+    format: z.literal("mechanism_why"),
+    question: generatedText,
+    causalChain: z.array(generatedText).min(2).max(6),
+    answer: generatedText,
+  }),
+  contrast_lookup: z.strictObject({
+    format: z.literal("contrast_lookup"),
+    entityA: generatedText,
+    entityB: generatedText,
+    rows: z.array(z.strictObject({
+      attribute: generatedText,
+      a: generatedText,
+      b: generatedText,
+    })).min(1).max(6),
+    pivot: generatedText,
+  }),
+  ordering_steps: z.strictObject({
+    format: z.literal("ordering_steps"),
+    scenario: generatedText,
+    steps: z.array(z.strictObject({
+      step: generatedText,
+      rationale: z.string().max(1000).nullable(),
+    })).min(3).max(8),
+    commonMistake: z.string().max(1000).nullable(),
+  }),
+  error_spot: z.strictObject({
+    format: z.literal("error_spot"),
+    statement: generatedText,
+    flawedSegment: generatedText,
+    correction: generatedText,
+  }),
+};
+
+export const CardFormatContentSchema = z.discriminatedUnion("format", [
+  cardContentSchemas.cloze,
+  cardContentSchemas.vignette_action,
+  cardContentSchemas.mechanism_why,
+  cardContentSchemas.contrast_lookup,
+  cardContentSchemas.ordering_steps,
+  cardContentSchemas.error_spot,
+]);
+
+const generatedCardSchemas = {
+  cloze: cardContentSchemas.cloze.extend(modelCardBase),
+  vignette_action: cardContentSchemas.vignette_action.extend(modelCardBase),
+  mechanism_why: cardContentSchemas.mechanism_why.extend(modelCardBase),
+  contrast_lookup: cardContentSchemas.contrast_lookup.extend(modelCardBase),
+  ordering_steps: cardContentSchemas.ordering_steps.extend(modelCardBase),
+  error_spot: cardContentSchemas.error_spot.extend(modelCardBase),
+};
+
+export const GeneratedModelCardSchema = z.discriminatedUnion("format", [
+  generatedCardSchemas.cloze,
+  generatedCardSchemas.vignette_action,
+  generatedCardSchemas.mechanism_why,
+  generatedCardSchemas.contrast_lookup,
+  generatedCardSchemas.ordering_steps,
+  generatedCardSchemas.error_spot,
+]);
+
+export const V1GeneratedModelCardSchema = z.union([
+  generatedCardSchemas.cloze,
+  generatedCardSchemas.vignette_action,
+  generatedCardSchemas.mechanism_why,
+  generatedCardSchemas.contrast_lookup,
+]);
+
+export const RecapSchema = z.strictObject({
+  title: z.string().trim().min(1).max(120),
+  coreTakeaway: z.string().trim().min(1).max(1000),
+  pearls: z.array(z.strictObject({
+    text: z.string().trim().min(1).max(500),
+    sourceQuote: z.string().trim().min(10).max(1500),
+    cardRefs: z.array(z.string().trim().min(1).max(40)).max(MAX_GENERATED_CARD_COUNT),
+  })).max(8),
+});
+
+export const GeneratedModelCardsSchema = z.strictObject({
+  cards: z.array(V1GeneratedModelCardSchema).min(1).max(MAX_GENERATED_CARD_COUNT),
+  recap: RecapSchema.nullable(),
+});
+
+function providerJsonSchema(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(providerJsonSchema);
+  if (!value || typeof value !== "object") return value;
+
+  const record = value as Record<string, unknown>;
+  const converted = Object.fromEntries(
+    Object.entries(record)
+      .filter(([key]) => key !== "$schema" && key !== "const")
+      .map(([key, child]) => [key, providerJsonSchema(child)]),
+  );
+  if (Object.prototype.hasOwnProperty.call(record, "const")) converted.enum = [record.const];
+  return converted;
+}
+
+export function outputJsonSchema() {
+  return providerJsonSchema(z.toJSONSchema(GeneratedModelCardsSchema));
+}
+
+export const GeneratedCardsEnvelopeSchema = z.strictObject({
+  cards: z.array(z.unknown()).min(1).max(MAX_GENERATED_CARD_COUNT),
+  recap: z.unknown(),
+});
 
 export const GeneratedCardSchema = z.object({
   text: z.string().min(1),
@@ -41,6 +202,11 @@ export const GeneratedCardsSchema = z.object({
 });
 
 export const CardSchema = GeneratedCardSchema.extend({
+  format: CardFormatSchema.nullable().optional(),
+  formatData: CardFormatContentSchema.nullable().optional(),
+  examAngle: ExamAngleSchema.nullable().optional(),
+  lens: CardLensSchema.nullable().optional(),
+  specialty: z.string().max(80).nullable().optional(),
   mainSection: CardMainSectionSchema.optional(),
   topic: z.string().max(80).optional(),
   id: z.string(),
@@ -120,6 +286,7 @@ export const SourceSchema = z.object({
   rawText: z.string(),
   createdAt: z.string(),
   studyGuide: StudyGuideSchema.optional(),
+  recap: RecapSchema.nullable().optional(),
 });
 
 export const GoldExampleSchema = z.object({
@@ -206,12 +373,18 @@ export const UserSettingsSchema = z.object({
 export type Paper = z.infer<typeof PaperSchema>;
 export type Discipline = z.infer<typeof DisciplineSchema>;
 export type Card = z.infer<typeof CardSchema>;
+export type CardFormat = z.infer<typeof CardFormatSchema>;
+export type CardFormatContent = z.infer<typeof CardFormatContentSchema>;
+export type ExamAngle = z.infer<typeof ExamAngleSchema>;
+export type CardLens = z.infer<typeof CardLensSchema>;
 export type Board = z.infer<typeof BoardSchema>;
 export type Source = z.infer<typeof SourceSchema>;
+export type Recap = z.infer<typeof RecapSchema>;
 export type StudyGuide = z.infer<typeof StudyGuideSchema>;
 export type StudyGuideSection = z.infer<typeof StudyGuideSectionSchema>;
 export type StudyGuideHighlight = z.infer<typeof StudyGuideHighlightSchema>;
 export type GeneratedCard = z.infer<typeof GeneratedCardSchema>;
+export type GeneratedModelCard = z.infer<typeof GeneratedModelCardSchema>;
 export type GoldExample = z.infer<typeof GoldExampleSchema>;
 export type LlmProvider = z.infer<typeof LlmProviderSchema>;
 export type RuleSet = z.infer<typeof RuleSetSchema>;

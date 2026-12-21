@@ -1,4 +1,5 @@
 import type { CardGenerationProvider, ExtractTextInput, GenerateCardsInput, GenerateJsonInput, TextExtractionProvider } from "./provider";
+import { outputJsonSchema } from "@/lib/schemas";
 
 export class ProviderError extends Error {
   constructor(message: string, public status?: number) {
@@ -83,32 +84,6 @@ async function geminiError(response: Response, apiKey: string, sensitiveText: st
   return new ProviderError(`Gemini couldn't process the request (${response.status}): ${shortMessage}`, response.status);
 }
 
-const geminiCardSchema = {
-  type: "object",
-  properties: {
-    cards: {
-      type: "array",
-      items: {
-        type: "object",
-        properties: {
-          text: { type: "string" },
-          extra: { type: "string" },
-          mainSection: { type: "string", enum: ["Internal Medicine", "Surgery", "Obstetrics & Gynecology", "Pediatrics", "Community Health", "Basic Science", "Other"] },
-          topic: { type: "string" },
-          paper: { type: "string" },
-          discipline: { type: "string" },
-          tags: { type: "array", items: { type: "string" } },
-          sourceQuote: { type: "string" },
-          needsVerification: { type: "boolean" },
-          verificationReason: { type: "string" },
-        },
-        required: ["text", "extra", "mainSection", "topic", "paper", "discipline", "tags", "sourceQuote", "needsVerification"],
-      },
-    },
-  },
-  required: ["cards"],
-};
-
 export function createGeminiProvider(apiKey: string): CardGenerationProvider & TextExtractionProvider {
   return {
     async generateCards({ systemPrompt, sourceText, model }: GenerateCardsInput) {
@@ -125,7 +100,7 @@ export function createGeminiProvider(apiKey: string): CardGenerationProvider & T
           contents: [{ role: "user", parts: [{ text: `SOURCE MATERIAL\n${sourceText}` }] }],
           generationConfig: {
             responseMimeType: "application/json",
-            responseJsonSchema: geminiCardSchema,
+            responseJsonSchema: outputJsonSchema(),
           },
         }),
       });

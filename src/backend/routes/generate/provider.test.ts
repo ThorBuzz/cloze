@@ -52,18 +52,29 @@ beforeAll(async () => {
 
 beforeEach(() => {
   mocks.sourceWrites = [];
-  mocks.generateCards.mockReset().mockResolvedValue({ cards: [{
-    text: "Severe malaria causes {{c1::coma}}.",
-    extra: "- Supports diagnosis",
-    mainSection: "Internal Medicine",
-    topic: "Infectious Diseases",
-    paper: "P2",
-    discipline: "Medicine",
-    tags: ["malaria"],
-    sourceQuote: "Severe malaria causes coma.",
-    needsVerification: false,
-    verificationReason: null,
-  }] });
+  mocks.generateCards.mockReset().mockImplementation(async ({ sourceText }: { sourceText: string }) => ({
+    cards: [{
+      ref: "k1",
+      format: "cloze",
+      clozeText: "Severe malaria causes {{c1::coma}}.",
+      topic: "Infectious Diseases",
+      specialty: "Internal Medicine",
+      mainSection: "Internal Medicine",
+      examAngle: "paper_2",
+      lens: "classic_presentation",
+      sourceQuote: sourceText.includes("Severe malaria")
+        ? "Severe malaria causes coma"
+        : "selected excerpt from the original lecture",
+      needsVerification: false,
+      verificationReason: null,
+      extra: {
+        whyItFits: "Coma is a severe malaria feature.",
+        distractorComparison: null,
+        mechanism: null,
+      },
+    }],
+    recap: null,
+  }));
 });
 
 describe("generate route providers", () => {

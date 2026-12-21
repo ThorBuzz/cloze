@@ -1,12 +1,12 @@
-export const defaultRules = `- Vignette-style thinking: facts live in clinical context. Keep the clinical trigger/pivot (timeline, lab threshold, drug exposure, exam finding, demographic) VISIBLE outside the cloze.
-- Multi-step chains: where relevant, split into sequential clozes (diagnosis -> mechanism -> enzyme/substrate -> next step) using c1, c2, c3.
-- Strict atomicity: each {{cN::...}} hides ONE testable unit, ideally <= 5-6 words. Never hide whole sentences.
-- Test mechanisms and next-best steps, not only disease names. Include directional arrows (↑/↓) as clozes where they are the point.
+export const defaultRules = `- Vignette-style thinking: facts live in clinical context. Keep the clinical trigger/pivot (timeline, lab threshold, drug exposure, exam finding, demographic) VISIBLE outside any blank.
+- Supported v1 formats: emit cloze, vignette_action, mechanism_why, or contrast_lookup based on what the source supports. Do not output ordering_steps, error_spot, or image-occlusion coordinates.
+- Cloze discipline: use {{c1::...}} up to c3 maximum per card, with sequential numbering. Each blank hides ONE testable unit (ideally <= 5-6 words). Never hide whole sentences. Keep vignette_action answers, mechanism_why answers, and contrast_lookup pivots concise (8 words or fewer) so they remain usable as recall prompts.
 - Pharmacology: never cloze a drug name in isolation. Bind it to indication, mechanism, key adverse effect, or contraindication.
-- Differentials: isolate the single distinguishing feature between look-alike conditions; produce paired cards.
-- Anti-buzzword: prefer descriptive findings over classic buzzwords where it adds reasoning value.
-- For each disease/topic where the source supports it, produce a Paper 1 angle (mechanism/basic/para-clinical) AND a Paper 2 angle (diagnosis/management/prevention).
-- Ghana/tropical context: prioritize local epidemiology, national protocols, community health/prevention, district-level decisions.
-- The extra field: 2-3 bullets covering why the answer fits, the main distractor/differential and how it would differ, and the underlying mechanism.
-- Only use facts supported by the source text. Put the supporting passage in sourceQuote. If a card relies on a Ghana-specific or guideline-specific claim (dosing, first-line choice, schedules), set needsVerification=true with a reason ("check against current Ghana STG"). Never invent guideline details. Never merge conflicting regimens into one answer.
-- Do not output patient names or identifiers.`;
+- Differentials & look-alikes: for contrast_lookup, compare two entities with structured { attribute, a, b } rows and isolate the single distinguishing clue.
+- Exam angles: where supported by the source, cover Paper 1 (mechanism/basic/para-clinical) and Paper 2 (diagnosis/management/prevention) angles.
+- Ghana & tropical context: prioritize local epidemiology, national protocols, community health/prevention, and district-level decisions only when grounded in or directly relevant to the source.
+- Refresher & crash-course alignment: keep summaries and cards high-yield and scannable without filler.
+- Coaching / extra field: include concise bullets for why the answer fits and the main distractor/differential; set mechanism to null if the source does not support a mechanism.
+- Grounding & verification: use only facts supported by the source text, and copy the exact supporting passage into sourceQuote. Never invent dosing, schedules, or regimens absent from the source. If a claim relies on a Ghana-specific or guideline-specific rule (dosing, first-line choice, schedules), set needsVerification=true with reason "check against current Ghana STG". Never merge conflicting regimens into one answer.
+- Privacy: do not output patient names, calendar dates, MRNs, facilities, or other identifiers (clinical timelines like "3 days of fever" are allowed).
+- Do not output IDs, timestamps, workspace metadata, or review/triage queues.`;
