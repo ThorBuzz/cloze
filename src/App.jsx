@@ -49,6 +49,7 @@ function AppRoutes() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/verify-email" element={protectedPage("Verify email", <VerifyEmailPage session={session} />)} />
         <Route path="/home" element={protectedPage("Overview", <HomePage />)} />
+        <Route path="/practice" element={protectedPage("Practice", <PracticePage />)} />
         <Route path="/profile" element={protectedPage("Profile", <ProfilePage session={session} />)} />
         <Route path="/create" element={protectedPage("New study session", <CreatePage />)} />
         <Route path="/decks/:id/practice" element={protectedPage("Practice deck", <PracticePage />)} />

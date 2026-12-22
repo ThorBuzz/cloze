@@ -181,22 +181,31 @@
 .review-card .form-stack { margin: 4px 0 12px; }
 
 // ---------- Deck practice ----------
-.practice-progress { display: grid; gap: 8px; margin-bottom: 18px; }
+.practice-progress { display: grid; max-width: 880px; gap: 8px; margin: 0 auto 18px; }
+.practice-session-toolbar { display: flex; max-width: 880px; align-items: flex-end; justify-content: space-between; gap: 16px; margin: 0 auto 18px; }
+.practice-filter { width: min(360px, 100%); margin: 0; }
+.practice-set-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px; margin: 0 0 4px; color: $muted; font-size: 0.86rem; }
+.practice-set-summary strong { color: $ink; }
 .practice-progress-label { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 5px 12px; color: $muted; font-size: 0.84rem; }
 .practice-progress-label strong { color: $ink; font-size: 0.9rem; }
 .practice-progress-track { display: block; width: 100%; height: 12px; overflow: hidden; appearance: none; border: $border-thin; border-radius: $r-pill; background: $paper; }
 .practice-progress-track::-webkit-progress-bar { border-radius: $r-pill; background: $paper; }
 .practice-progress-track::-webkit-progress-value { border-radius: $r-pill; background: $color-primary; transition: width 180ms ease; }
 .practice-progress-track::-moz-progress-bar { border-radius: $r-pill; background: $color-primary; }
-.practice-panel { padding: clamp(22px, 5vw, 42px); }
+.practice-panel { max-width: 880px; margin: 0 auto; padding: clamp(22px, 5vw, 42px); }
 .practice-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 28px; }
 .practice-format { padding: 4px 9px; border: $border-thin; border-radius: $r-pill; color: $muted; font-size: 0.72rem; font-weight: 700; text-transform: capitalize; }
-.practice-side-label { margin: 0 0 10px; color: $muted; font-size: 0.76rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
-.practice-question { min-height: 100px; margin: 0; color: $ink; font-size: clamp(1.15rem, 2.5vw, 1.6rem); font-weight: 600; line-height: 1.7; white-space: pre-wrap; }
-.practice-reveal { display: flex; min-height: 54px; align-items: center; gap: 10px; margin-top: 24px; }
+.flashcard-face { display: flex; min-height: 240px; flex-direction: column; justify-content: center; padding: clamp(22px, 5vw, 40px); border: $border-thin; border-radius: $r-lg; }
+.flashcard-face--front { background: $cream; }
+.flashcard-face--back { min-height: 190px; margin-top: 14px; border-color: $color-primary; background: $color-tint; animation: flashcard-reveal 220ms ease-out both; }
+.flashcard-face-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.practice-side-label { margin: 0; color: $muted; font-size: 0.76rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.flashcard-count { color: $muted; font-size: 0.78rem; font-weight: 600; }
+.practice-question { margin: 28px 0; color: $ink; font-size: clamp(1.2rem, 2.8vw, 1.8rem); font-weight: 650; line-height: 1.65; text-align: center; white-space: pre-wrap; }
+.flashcard-hint { margin: auto 0 0; color: $muted; font-size: 0.82rem; text-align: center; }
+.practice-reveal { display: flex; min-height: 54px; align-items: center; justify-content: center; gap: 10px; margin: 20px auto 0; }
 .practice-shortcut { display: inline-grid; min-width: 24px; height: 24px; place-items: center; padding: 0 6px; border: 1px solid currentColor; border-radius: 6px; font-family: $font-mono; font-size: 0.72rem; line-height: 1; opacity: 0.78; }
-.practice-answer { margin-top: 24px; padding-top: 22px; border-top: 1px solid $divider; }
-.practice-answer-text { margin: 0 0 14px; color: $color-primary; font-size: clamp(1.15rem, 2.5vw, 1.55rem); font-weight: 750; line-height: 1.55; white-space: pre-wrap; }
+.practice-answer-text { margin: 24px 0 14px; color: $color-primary; font-size: clamp(1.2rem, 2.8vw, 1.7rem); font-weight: 750; line-height: 1.55; text-align: center; white-space: pre-wrap; }
 .practice-chain { display: grid; gap: 7px; margin: 14px 0; padding-left: 24px; color: $ink-soft; line-height: 1.5; }
 .practice-table-wrap { max-width: 100%; margin: 16px 0; overflow-x: auto; }
 .practice-table { width: 100%; border-collapse: collapse; text-align: left; }
@@ -207,11 +216,13 @@
 .practice-source { margin-top: 18px; }
 .practice-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-top: 26px; padding-top: 18px; border-top: 1px solid $divider; }
 .practice-actions .button { display: inline-flex; align-items: center; gap: 8px; }
-.practice-complete { display: grid; justify-items: center; padding: 48px 24px; text-align: center; }
+.practice-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.practice-complete { display: grid; max-width: 880px; justify-items: center; margin: 0 auto; padding: 48px 24px; text-align: center; }
 .practice-complete-icon { display: grid; width: 52px; height: 52px; place-items: center; margin-bottom: 14px; border-radius: 50%; background: $color-tint; color: $color-primary; }
 .practice-complete h2 { margin: 0 0 8px; color: $ink; font-size: 1.7rem; }
 .practice-complete > p { max-width: 500px; margin: 0; color: $ink-soft; line-height: 1.6; }
 .practice-complete .practice-actions { justify-content: center; width: 100%; border: 0; }
+@keyframes flashcard-reveal { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 
 // ---------- Settings ----------
 .settings-layout { display: grid; gap: 20px; }

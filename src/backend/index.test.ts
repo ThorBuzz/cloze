@@ -63,6 +63,18 @@ describe("Cloudflare Worker router", () => {
     expect(await response.json()).toEqual({ error: "Authentication required." });
   });
 
+  it("routes profile reads and updates through the authenticated backend handler", async () => {
+    for (const method of ["GET", "PUT"]) {
+      const response = await worker.fetch(
+        new Request("https://clozeforge.test/api/profile", { method }),
+        { ASSETS: { fetch: async () => new Response(null, { status: 404 }) } },
+      );
+
+      expect(response.status).toBe(401);
+      expect(await response.json()).toEqual({ error: "Authentication required." });
+    }
+  });
+
   it("does not replace missing static files with the SPA entry point", async () => {
     const fetchAsset = vi.fn(async () => new Response("asset not found", { status: 404 }));
     const response = await worker.fetch(

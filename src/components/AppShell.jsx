@@ -8,6 +8,7 @@ import {
   GraduationCap,
   House,
   LogOut,
+  Play,
   Plus,
   Settings,
   UserRound,
@@ -19,10 +20,10 @@ import { Button, ErrorMessage } from "./ui";
 const navigation = [
   { to: "/home", label: "Overview", icon: House },
   { to: "/create", label: "Add material", icon: Plus },
+  { to: "/practice", label: "Practice", icon: Play },
   { to: "/review", label: "Review", icon: FileText },
   { to: "/decks", label: "Decks", icon: BookOpen },
   { to: "/train", label: "AI training", icon: GraduationCap },
-  { to: "/settings", label: "Settings", icon: Settings },
 ];
 
 export function AppShell({ session, title, children }) {

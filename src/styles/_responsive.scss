@@ -59,7 +59,7 @@
   .mobile-nav-link.is-active { color: $mustard; }
   .page-header { align-items: flex-start; flex-direction: column; gap: 16px; margin-bottom: 24px; }
   .page-header h1 { font-size: 2.2rem; }
-  .page-header-actions { width: 100%; }
+  .page-header-actions { width: 100%; flex-wrap: wrap; }
   .page-header-actions .button { width: 100%; }
   .welcome-strip { align-items: flex-start; flex-wrap: wrap; padding: 18px 20px; }
   .welcome-strip .inline-link { margin-left: 0; }
@@ -84,6 +84,13 @@
   .practice-question { min-height: 80px; }
   .practice-actions { flex-direction: column; }
   .practice-actions .button { justify-content: center; width: 100%; }
+  .practice-session-toolbar { align-items: stretch; flex-direction: column; gap: 8px; }
+  .practice-filter { width: 100%; }
+  .practice-set-summary { margin-bottom: 0; }
+  .flashcard-face { min-height: 190px; padding: 22px 18px; }
+  .flashcard-face--back { min-height: 160px; }
+  .practice-empty-actions { align-items: stretch; flex-direction: column; }
+  .practice-empty-actions .button { width: 100%; }
   .danger-footer { align-items: flex-start; flex-direction: column; }
   .auth-page { padding: 0; }
   .auth-card { align-self: center; padding: 26px 20px; }
@@ -164,4 +171,5 @@
 @media (prefers-reduced-motion: reduce) {
   .cloze-blank, .card-gallery-item { transition: none; }
   .card-gallery-item:hover { transform: none; }
+  .flashcard-face--back { animation: none; }
 }

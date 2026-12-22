@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { FileText, Plus } from "lucide-react";
+import { FileText, Play, Plus } from "lucide-react";
 import { api } from "@/components/api";
 import { Button, EmptyState, ErrorMessage, LoadingState, PageHeader, Surface } from "@/components/ui";
 
@@ -64,7 +64,12 @@ export function HomePage() {
       <PageHeader
         title="Your study workspace"
         description="Start with a source, build a focused study guide, and choose how you want to review."
-        actions={<Button as={Link} to="/create"><Plus size={17} /> Add study material</Button>}
+        actions={(
+          <>
+            <Button as={Link} to="/practice" variant="secondary"><Play size={16} /> Practice cards</Button>
+            <Button as={Link} to="/create"><Plus size={17} /> Add study material</Button>
+          </>
+        )}
       />
       {error && <ErrorMessage onRetry={load}>{error}</ErrorMessage>}
       {loading ? <LoadingState /> : (
